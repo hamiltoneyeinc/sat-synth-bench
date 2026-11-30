@@ -1,0 +1,240 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\emergencystretch=2em
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={SAT-SYNTH-BENCH: Controlled Evaluation of Cross-Family vs. Single-Family Language-Model SAT Encoding Synthesis Under Machine-Checked Proof Oracles},
+  pdfauthor={Christopher Hamilton}
+}
+
+\title{\texttt{SAT-SYNTH-BENCH}: Controlled Evaluation of Cross-Family vs.\ Single-Family Language-Model SAT Encoding Synthesis Under Machine-Checked Proof Oracles}
+
+\author{Christopher Hamilton\\
+\small Independent Researcher\\
+\small \texttt{christopherhamiltonresearch@gmail.com}}
+
+\date{November 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Does combining blind proposals from three distinct frontier language-model families outperform matched-budget single-family diversity or iterative self-revision when synthesizing combinatorial SAT encodings? We report the complete results of \texttt{SAT-SYNTH-BENCH}, a locally frozen (not externally preregistered), zero-leakage controlled benchmark evaluating three matched-budget synthesis arms---cross-family blind synthesis (\texttt{triharness\_3fam}), single-family blind diversity (\texttt{samefam\_blind}), and single-model iterative revision (\texttt{single\_iterative})---across three pinned models---\texttt{claude-fable-5-2} (\texttt{high}), \texttt{gpt-6.2-sol} (\texttt{xhigh}), and \texttt{gemini-4-neon-high} (\texttt{high})---and six unseen combinatorial encoding families.
+
+All $216/216$ scored generation slots completed with $0$ fallbacks. Only after all transcripts were cryptographically hashed was the held-out seed derived, deterministically generating $60$ unseen instances ($10$ per family) that were never exposed to any model. Of $66$ scored encoders ($54$ synthesized final \texttt{c4} encoders plus $6$ direct and $6$ reference baselines), $64$ passed pre-evaluation soundness suites and were evaluated inside an offline KVM sandbox using \texttt{CaDiCaL 3.1.0} (\texttt{--modelalllits=true}), dual \texttt{SAT} witness verification, and dual \texttt{UNSAT} proof checking (\texttt{cake\_lpr} and \texttt{lrat-check}); $2$ encoders failed soundness and received score $0$ per protocol. Across the $60$ held-out instances, $49$ achieved at least one verified solve ($7$ \texttt{SAT}, $42$ \texttt{UNSAT}, $0$ conflicts) and $11$ timed out across all sound encoders.
+
+\texttt{triharness\_3fam} achieved the highest three-provider mean verified solve rate ($76.11\%$, vs.\ $65.56\%$ for \texttt{samefam\_blind}, $66.11\%$ for \texttt{single\_iterative}, $45.00\%$ for \texttt{reference}, and $30.00\%$ for \texttt{direct}) and was the only arm with $18/18$ ($100\%$) soundness, with \texttt{neon} \texttt{triharness\_3fam} solving $49/60$ ($81.67\%$, every solvable instance). Nevertheless, under the pre-specified exact $2^6 = 64$ sign-flip permutation test and conjunctive intersection--union rule ($\ge +10.0$\,pp and one-sided exact $p < 0.05$ across all four co-primary contrasts), \textbf{\texttt{triharness\_3fam} did not meet the conjunctive joint-win criterion}: two families produced exact zero-spread ties across all sound encoders, and averaging across all three synthesizers trailed the dev-selected best single provider's \texttt{samefam\_blind} arm (\texttt{neon}: $80.00\%$) by $-3.89$\,pp ($p = 1.0000$). We report this mixed/null outcome verbatim alongside full provider-by-family diagnostics, exact rational statistics, six transparently disclosed operational deviations, and a zero-dependency offline verifier.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Multi-agent and multi-sample inference strategies---including self-consistency~\cite{wang2023selfconsistency}, iterative refinement, and multi-model debate~\cite{du2024debate}---are widely conjectured to improve reasoning on hard algorithmic tasks. Yet empirical comparisons of \emph{cross-family} ensembling against matched-budget \emph{single-family} sampling frequently suffer from three methodological confounders: (i)~unmatched call budgets, (ii)~test-set contamination or post-hoc instance selection, and (iii)~subjective or LLM-graded evaluation rather than sound machine-checked oracles.
+
+SAT encoding synthesis~\cite{biere2021handbook,sinz2005cardinality} provides an unusually clean experimental testbed for removing all three confounders simultaneously:
+\begin{enumerate}
+  \item \textbf{Objective, dual-verified ground truth:} Every synthesized Python encoder maps a structured combinatorial instance to a DIMACS CNF file. Satisfiable outputs are checked directly against the combinatorial specification by an independent witness verifier; unsatisfiable outputs must emit binary LRAT proofs~\cite{cruz2017efficient} verified independently by both the formally verified CakeML checker \texttt{cake\_lpr}~\cite{tan2021cakelpr} and \texttt{lrat-check}.
+  \item \textbf{Substantial encoding leverage:} Naive direct encodings often blow up clause counts or symmetry orbits, whereas well-crafted cardinality networks, symmetry breaking, and redundant clauses can yield orders-of-magnitude speedups in \texttt{CaDiCaL}~\cite{biere2024cadical}.
+  \item \textbf{Post-collection cryptographic held-out generation:} Parameterized combinatorial generators allow held-out test instances to be generated deterministically \emph{after} all model transcripts are complete and hashed, mathematically ruling out data leakage.
+\end{enumerate}
+
+\section{Locally Frozen Protocol, Experimental Design, and Firewall}
+\label{sec:protocol}
+
+\subsection{Registration Status and Cryptographic Commitments}
+This benchmark operated under a \textbf{locally frozen protocol} (committed on disk before scored model collection; \emph{not} externally preregistered at a third-party registry). All cryptographic commitments are verified offline by \path{verify_wave3.py}:
+\begin{itemize}
+  \item \textbf{Pinned models:} \texttt{claude} = \texttt{claude-fable-5-2} (\texttt{high}); \texttt{codex} = \texttt{gpt-6.2-sol} (\texttt{xhigh}); \texttt{neon} = \texttt{gemini-4-neon-high} (\texttt{high}).
+  \item \textbf{Canonical Protocol SHA-256 (\path{PROTOCOL_FREEZE.json}):}\\
+        \texttt{\footnotesize 6de8615cfd3bee9747b2565cc71764340ba08d11fe63546b077cd298fee12750}
+  \item \textbf{All-Arm Transcripts SHA-256 ($216/216$ completed slots, $0$ fallbacks):}\\
+        \texttt{\footnotesize 4922ae8b91e5e5b1ac8d1d8d5d628e16f9039cd225767bcb32a58f3023724225}
+  \item \textbf{Derived Cryptographic Held-Out Seed ($\mathrm{SHA256}(\text{proto} \,\|\, \text{transcripts})$):}\\
+        \texttt{\footnotesize a0c644fa7bae32d52848dec6f44a9068509508dd7ff3e19f75bb0d1881d37c18}
+\end{itemize}
+
+\subsection{Three Matched-Budget Synthesis Arms (\texorpdfstring{$4$}{4} Calls per Encoder)}
+For each of $6$ unseen combinatorial families and each of $3$ synthesizer providers $P \in \{\texttt{claude}, \texttt{codex}, \texttt{neon}\}$, we evaluate three strictly budget-matched arms requiring exactly $4$ LLM calls (\texttt{c1}, \texttt{c2}, \texttt{c3}, \texttt{c4}) per final encoder ($6 \times 3 \times 3 \times 4 = 216$ total scored slots; $54$ final \texttt{c4} encoders):
+\begin{enumerate}
+  \item \textbf{\texttt{triharness\_3fam} (Cross-Family Blind Synthesis):} Calls \texttt{c1}, \texttt{c2}, \texttt{c3} solicit three independent, blind encoding proposals from the three distinct model families (\texttt{claude}, \texttt{codex}, \texttt{neon}), with zero visibility into one another. Call \texttt{c4} (run by synthesizer $P$) receives all three blind proposals and synthesizes a single final Python encoder.
+  \item \textbf{\texttt{samefam\_blind} (Single-Family Blind Diversity):} Calls \texttt{c1}, \texttt{c2}, \texttt{c3} solicit three independent blind proposals from the \emph{same} provider $P$. Call \texttt{c4} (by $P$) synthesizes the three proposals into one final encoder.
+  \item \textbf{\texttt{single\_iterative} (Single-Model Iterative Self-Revision):} Call \texttt{c1} generates an initial encoder from $P$, and calls \texttt{c2}, \texttt{c3}, \texttt{c4} sequentially revise the previous draft from $P$.
+\end{enumerate}
+Two non-LLM baselines are included per family ($12$ encoders total, bringing the evaluated total to $66$): \texttt{direct} (minimal textbook CNF encoding) and \texttt{reference} (stronger hand-engineered baseline with standard cardinality/symmetry encodings).
+
+\subsection{Pre-Scoring Dev Selection of Best Single Provider}
+Prior to any scored family call, the three providers were benchmarked on $12$ held-aside development instances ($6$ \texttt{dev\_tri\_pack} + $6$ \texttt{dev\_graph\_kcolor}) under a fixed lexicographic tie-break tuple $(-\text{solved},\, -\text{sound\_families},\, +\text{total\_cpu\_s},\, \text{provider\_asc})$. All three achieved $12/12$ verified solves and $2/2$ sound families, separating strictly on CPU time: \texttt{neon} ($4.481$\,s) $<$ \texttt{codex} ($11.386$\,s) $<$ \texttt{claude} ($14.699$\,s). Accordingly, \texttt{neon} was frozen in \path{PROTOCOL_FREEZE.json} as the pre-scoring dev-selected best single provider.
+
+\subsection{Six Unseen Combinatorial Families and Offline KVM Evaluation}
+Table~\ref{tab:families} specifies the calibrated parameters for all six unseen families generated from \texttt{HELDOUT\_SEED} ($10$ held-out instances per family, $60$ total).
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lp{6.8cm}rrr@{}}
+\toprule
+Family & Calibrated Parameter Specification & Solved / 10 & \texttt{SAT} & \texttt{UNSAT} \\
+\midrule
+\texttt{list\_coloring} & $n=108$, $p=0.21$, palette $9$, list size $5$, jumps $\{1, 3\}$ & 5 & 0 & 5 \\
+\texttt{additive\_comb} & $N=96$, $k=4$, random weighted Schur ($2$ fixed), distinct, vary AP & 4 & 4 & 0 \\
+\texttt{synth\_css\_dist} & CSS quantum code distance synthesis: $L=60$, $w_{\mathrm{poly}}=4$, max wt $9$, max $k=20$ & 10 & 0 & 10 \\
+\texttt{clifford\_cnot\_synth} & $7$-qubit Clifford/CNOT circuit synthesis: $20$ gen steps, budget $10$ & 10 & 0 & 10 \\
+\texttt{covering\_const\_wt} & Constant-weight code: $N=12$, $w=5$, $d_{\min}=6$, $M=12$, $3$ forbidden pairs & 10 & 3 & 7 \\
+\texttt{l21\_labeling} & $L(2, 1)$ graph labeling: $n=30$, $p=0.15$, span $12$ & 10 & 0 & 10 \\
+\midrule
+\textbf{Total} & \textbf{60 post-collection held-out instances (11 universal timeouts)} & \textbf{49 / 60} & \textbf{7} & \textbf{42} \\
+\bottomrule
+\end{tabular}}
+\caption{Six unseen combinatorial families calibrated in \texttt{PROTOCOL\_FREEZE.json} and exact ground-truth verdict counts across all 60 held-out instances (0 conflicts across all 64 sound encoders).}
+\label{tab:families}
+\end{table}
+
+Every candidate encoder first ran an offline pre-evaluation soundness suite of small exact-ground-truth instances ($8$--$10$ per family); any soundness failure assigned score $0/10$ across the family per protocol. Sound encoders were then evaluated inside an offline KVM sandbox under a strict $90.0$\,CPU-s aggregate cap per instance (covering Python encoding, \texttt{CaDiCaL 3.1.0} with \texttt{--modelalllits=true} and binary LRAT logging, and \texttt{cake\_lpr} proof checking), plus cross-verification via \texttt{lrat-check} and cross-arm \texttt{SAT}/\texttt{UNSAT} conflict detection (voiding any encoder emitting a false \texttt{UNSAT} against a verified \texttt{SAT} witness). Zero false-\texttt{UNSAT} encoders and zero single-arm-only \texttt{UNSAT} instances occurred.
+
+\section{Primary Held-Out Results and Provider-by-Family Diagnostics}
+\label{sec:results}
+
+\subsection{Primary Family Means}
+Table~\ref{tab:primary} reports the primary held-out verified solve rates across all six families and all seven arm/baseline summaries.
+
+\begin{table}[ht]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Family & Direct & Ref. & Tri-3Fam & SameFam & Iter. & BestDev-SF & BestDev-It \\
+\midrule
+\texttt{list\_coloring} & 50.0\% & 50.0\% & 50.0\% & 50.0\% & 50.0\% & 50.0\% & 50.0\% \\
+\texttt{additive\_comb} & 40.0\% & 40.0\% & 40.0\% & 40.0\% & 40.0\% & 40.0\% & 40.0\% \\
+\texttt{synth\_css\_dist} & 10.0\% & 10.0\% & 66.7\% & 36.7\% & 40.0\% & 90.0\% & 100.0\% \\
+\texttt{clifford\_cnot\_synth} & 30.0\% & 20.0\% & 100.0\% & 100.0\% & 66.7\% & 100.0\% & 0.0\% \\
+\texttt{covering\_const\_wt} & 30.0\% & 50.0\% & 100.0\% & 66.7\% & 100.0\% & 100.0\% & 100.0\% \\
+\texttt{l21\_labeling} & 20.0\% & 100.0\% & 100.0\% & 100.0\% & 100.0\% & 100.0\% & 100.0\% \\
+\midrule
+\textbf{Mean} & \textbf{30.00\%} & \textbf{45.00\%} & \textbf{76.11\%} & \textbf{65.56\%} & \textbf{66.11\%} & \textbf{80.00\%} & \textbf{65.00\%} \\
+\bottomrule
+\end{tabular}}
+\caption{Primary mean verified solve rates across the six unseen families (BestDev = pre-selected \texttt{neon}).}
+\label{tab:primary}
+\end{table}
+
+\subsection{Full \texorpdfstring{$3 \times 3$}{3x3} Provider \texorpdfstring{$\times$}{x} Arm \texorpdfstring{$\times$}{x} Family Matrix and Soundness Breakdown}
+Disaggregating Table~\ref{tab:primary} by synthesizer provider (Table~\ref{tab:matrix}) reveals the exact mechanism behind both the strong overall lead of \texttt{triharness\_3fam} and its failure to clear the conjunctive statistical criterion.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+Arm & Synthesizer & \texttt{list\_col} & \texttt{add\_comb} & \texttt{css\_dist} & \texttt{clifford} & \texttt{cov\_wt} & \texttt{l21\_lbl} & Total / 60 \\
+\midrule
+\texttt{triharness\_3fam} & \texttt{claude} & 5 & 4 & 9 & 10 & 10 & 10 & 48 (80.00\%) \\
+\texttt{triharness\_3fam} & \texttt{codex}  & 5 & 4 & 1 & 10 & 10 & 10 & 40 (66.67\%) \\
+\texttt{triharness\_3fam} & \texttt{neon}   & 5 & 4 & 10 & 10 & 10 & 10 & \textbf{49 (81.67\%)} \\
+\midrule
+\texttt{samefam\_blind}   & \texttt{claude} & 5 & 4 & 1 & 10 & 10 & 10 & 40 (66.67\%) \\
+\texttt{samefam\_blind}   & \texttt{codex}  & 5 & 4 & 1 & 10 & $0^*$ (7/8) & 10 & 30 (50.00\%) \\
+\texttt{samefam\_blind}   & \texttt{neon}   & 5 & 4 & 9 & 10 & 10 & 10 & 48 (80.00\%) \\
+\midrule
+\texttt{single\_iterative}& \texttt{claude} & 5 & 4 & 1 & 10 & 10 & 10 & 40 (66.67\%) \\
+\texttt{single\_iterative}& \texttt{codex}  & 5 & 4 & 1 & 10 & 10 & 10 & 40 (66.67\%) \\
+\texttt{single\_iterative}& \texttt{neon}   & 5 & 4 & 10 & $0^*$ (7/10) & 10 & 10 & 39 (65.00\%) \\
+\midrule
+\texttt{direct}           & baseline & 5 & 4 & 1 & 3 & 3 & 2 & 18 (30.00\%) \\
+\texttt{reference}        & baseline & 5 & 4 & 1 & 2 & 5 & 10 & 27 (45.00\%) \\
+\bottomrule
+\end{tabular}}
+\caption{Full per-provider $\times$ arm $\times$ family verified solve counts out of 10 held-out instances. Entries marked $0^*$ failed pre-evaluation soundness (\texttt{codex} \texttt{samefam\_blind} on \texttt{covering\_const\_wt}: $7/8$; \texttt{neon} \texttt{single\_iterative} on \texttt{clifford\_cnot\_synth}: $7/10$) and received score $0$ per protocol.}
+\label{tab:matrix}
+\end{table}
+
+Three clear empirical patterns emerge from Table~\ref{tab:matrix}:
+\begin{enumerate}
+  \item \textbf{Substantial uplift over non-LLM baselines:} Every LLM synthesis arm more than doubled the \texttt{direct} baseline ($30.00\%$) and beat the hand-engineered \texttt{reference} baseline ($45.00\%$) by $+20.56$ to $+31.11$\,pp.
+  \item \textbf{Soundness advantage of cross-family synthesis:} \texttt{triharness\_3fam} was the only arm to achieve $18/18$ ($100\%$) soundness across all providers and families, whereas both single-family controls incurred one soundness failure each ($17/18$): \texttt{codex} under \texttt{samefam\_blind} failed $1/8$ soundness checks on \texttt{covering\_const\_wt}, and \texttt{neon} under \texttt{single\_iterative} failed $3/10$ soundness checks on \texttt{clifford\_cnot\_synth}.
+  \item \textbf{Asymmetric cross-family knowledge transfer on \texttt{synth\_css\_dist}:} The CSS quantum distance family sharply separated synthesizer behavior. Under both single-family controls, \texttt{claude} solved only $1/10$ instances, while \texttt{neon} solved $9/10$ (\texttt{samefam\_blind}) and $10/10$ (\texttt{single\_iterative}). Once exposed to \texttt{neon}'s blind proposal inside \texttt{triharness\_3fam}, \texttt{claude} jumped from $1/10$ to $9/10$ ($+80.0$\,pp!). Conversely, \texttt{codex} remained at $1/10$ even inside \texttt{triharness\_3fam}, failing to integrate the stronger proposal and pulling the three-provider \texttt{triharness\_3fam} mean ($76.11\%$) below \texttt{neon}'s \texttt{samefam\_blind} score ($80.00\%$). Matched on the best provider (\texttt{neon}), \texttt{neon} \texttt{triharness\_3fam} solved $49/60$ ($81.67\%$)---achieving $100\%$ of the $49$ instances solvable by any encoder in the study.
+\end{enumerate}
+
+\section{Exact Rational Sign-Flip Permutation Analysis}
+\label{sec:stats}
+
+Following the frozen protocol and its pre-data unrounded amendment (Deviation~\#3), all paired family differences, $2^6 = 64$ exact sign-flip permutation $p$-values~\cite{good2005permutation}, and the $+10.0$\,pp / $p < 0.05$ win thresholds were computed in exact rational arithmetic (\texttt{fractions.Fraction}) prior to display rounding (Table~\ref{tab:stats}).
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+Contrast & Exact Mean Diff & Diff (pp) & One-Sided Exact $p$ & Two-Sided Exact $p$ & Win ($\ge +10$\,pp \& $p < 0.05$) \\
+\midrule
+\texttt{co\_primary\_1a\_tri\_vs\_samefam} & $19/180$ & $+10.56$ & $1/4$ ($0.2500$) & $1/2$ ($0.5000$) & NO \\
+\texttt{co\_primary\_1b\_tri\_vs\_iterative} & $1/10$ & $+10.00$ & $1/4$ ($0.2500$) & $1/2$ ($0.5000$) & NO \\
+\texttt{co\_primary\_2a\_tri\_vs\_best\_dev\_samefam} & $-7/180$ & $-3.89$ & $1/1$ ($1.0000$) & $1/1$ ($1.0000$) & NO \\
+\texttt{co\_primary\_2b\_tri\_vs\_best\_dev\_iterative} & $1/9$ & $+11.11$ & $1/2$ ($0.5000$) & $1/1$ ($1.0000$) & NO \\
+\texttt{sensitivity\_matched\_synth\_tri\_vs\_samefam} & $1/60$ & $+1.67$ & $1/2$ ($0.5000$) & $1/1$ ($1.0000$) & NO \\
+\texttt{sensitivity\_matched\_synth\_tri\_vs\_iterative} & $1/6$ & $+16.67$ & $1/2$ ($0.5000$) & $1/1$ ($1.0000$) & NO \\
+\texttt{sensitivity\_posthoc\_best\_sf} (\texttt{neon}) & $-7/180$ & $-3.89$ & $1/1$ ($1.0000$) & $1/1$ ($1.0000$) & NO \\
+\texttt{sensitivity\_posthoc\_best\_iter} (\texttt{claude}/\texttt{codex}) & $17/180$ & $+9.44$ & $1/2$ ($0.5000$) & $1/1$ ($1.0000$) & NO \\
+\texttt{secondary\_tri\_vs\_direct} & $83/180$ & $+46.11$ & $1/16$ ($0.0625$) & $1/8$ ($0.1250$) & NO \\
+\texttt{secondary\_tri\_vs\_reference} & $14/45$ & $+31.11$ & $1/8$ ($0.1250$) & $1/4$ ($0.2500$) & NO \\
+\bottomrule
+\end{tabular}}
+\caption{Exact rational sign-flip permutation tests ($2^6 = 64$ flips) across all pre-specified co-primary, matched-synthesizer sensitivity, post-hoc empirical best-provider sensitivity, and secondary baseline contrasts. Overall across held-out sets, \texttt{neon} was the highest-scoring single provider ($136/180$ across all arms; $87/120$ across single-family arms; $48/60$ on \texttt{samefam\_blind}), matching dev selection; on \texttt{single\_iterative} alone, \texttt{claude} and \texttt{codex} tied empirically at $40/60$ with identical per-family counts $[5,4,1,10,10,10]$ (ahead of \texttt{neon}'s $39/60$). Because zero single-arm-only \texttt{UNSAT} instances occurred, primary and single-arm-excluded sensitivity tables are identical.}
+\label{tab:stats}
+\end{table}
+
+Notice two clear methodological findings in Table~\ref{tab:stats}. First, all three pre-specified sensitivity analyses (matched-synthesizer, post-hoc empirical best single provider---both overall where \texttt{neon} remained best and arm-wise where \texttt{claude}/\texttt{codex} tied at $40/60$ on \texttt{single\_iterative}, giving $+9.44$\,pp and one-sided $p = 1/2$---and single-arm-only \texttt{UNSAT} exclusion) confirm the observed null conjunctive outcome. Second, under a $2^6 = 64$ paired sign-flip test, the minimum achievable one-sided $p$-value when $k$ families have non-zero paired differences (all of the same sign) is $2^{-k}$. Because \texttt{list\_coloring} and \texttt{additive\_comb} produced exact $0$-spread ties across all sound encoders---and \texttt{l21\_labeling} hit ceiling ($10/10$) for all three LLM arms---even \texttt{secondary\_tri\_vs\_direct} ($+46.11$\,pp across $4$ non-zero families) hits its combinatorial floor at $p = 2^{-4} = 1/16 = 0.0625 > 0.05$, while \texttt{co\_primary\_1a} and \texttt{co\_primary\_1b} (each positive on $2$ non-zero families and tied on $4$) hit $p = 2^{-2} = 1/4 = 0.2500$. Thus a 6-family design can reject $p < 0.05$ only when at least $5$ of $6$ families exhibit non-zero directional separation ($2^{-5} = 1/32 = 0.03125 < 0.05$).
+
+\section{Transparent Disclosure of Protocol Deviations}
+\label{sec:deviations}
+
+We disclose six dated operational and analytical deviations relative to the initial frozen specification. None altered \path{PROTOCOL_FREEZE.json}, any of the nine hashed harness files, the prompts, pinned models, blind-proposal firewall, held-out seed formula, $90.0$\,CPU-s per-instance cap, or dual verification rules:
+\begin{enumerate}
+  \item \textbf{2026-11-27 01:18 ET (OAuth-only login rerun):} Two \texttt{list\_\allowbreak coloring\_\_\allowbreak neon\_\_\allowbreak samefam\_\allowbreak blind} slots (\texttt{c1\_neon}, \texttt{c2\_neon}) failed with $0$ bytes of model output due to a local sign-in token error. Original failure transcripts were preserved untouched and a disclosed rerun was authorized after sign-in restoration.
+  \item \textbf{2026-11-27 07:43 ET (Pacing-only daily cap lift \#1):} The per-day dispatch rate cap was raised from $35$/day ($12$/provider) to $108$/day ($36$/provider) via an external non-hashed pacing wrapper after integrity verification passed; total campaign cap ($252$), blackout windows, and hard quota pause rules remained unchanged.
+  \item \textbf{2026-11-27 08:45 ET (Pre-data unrounded analysis amendment):} Prior to completion of the $216$ slots and prior to existence of \texttt{HELDOUT\_SEED}, the analyzer was amended to compute all family means, sign-flip sums, and $+10.0$\,pp / $p < 0.05$ checks in exact \texttt{fractions.Fraction} arithmetic rather than rounding family means to four decimal places beforehand.
+  \item \textbf{2026-11-27 10:25 ET / 12:54 ET (Pacing-only daily cap lift \#2):} After the $108$/day pass exited cleanly at $104/216$ resolved slots, the soft per-day dispatch ceiling was lifted via the same external pacing wrapper; total campaign cap ($252$), Claude cap ($84$), prompts, models, firewall, blackout window, and hard pause rules remained unchanged.
+  \item \textbf{2026-11-27 17:02 ET $\to$ 2026-11-29 20:28 ET (Hard Pause on rate limit and authorized resume):} At $173/216$ resolved slots, two Claude slots hit a subscription rate limit on \texttt{claude-fable-5-2}, triggering the pre-specified Hard Pause (\texttt{rc=75}). Dispatch halted immediately until quota reset on 2026-11-29 20:28 ET and a live smoke check passed; resuming reached $216/216$ resolved with $0$ fallbacks ($232/252$ total attempts, $77/84$ Claude attempts).
+  \item \textbf{2026-11-30 01:08 ET (Overnight blackout override for offline KVM evaluation):} After all $216/216$ scored encoders were hashed and \path{HELDOUT_INSTANCES.json} was fixed, remaining offline KVM evaluation chunks were authorized through the $01{:}25$--$04{:}00$\,ET window (raising the evaluation CPU budget to $30.0$\,CPU-hrs within the $100.0$\,CPU-hr cumulative ceiling while preserving all sandbox isolation guards).
+\end{enumerate}
+
+\section{Threats to Validity, Lessons, and Reproducibility}
+\label{sec:repro}
+
+\subsection{Threats to Validity and Design Lessons}
+\begin{itemize}
+  \item \textbf{Finite-sample randomization power ($n = 6$ families):} With only $6$ families, ceiling/floor ties on even two families mathematically preclude $p < 0.05$ under exact sign-flip testing ($2^{-4} = 0.0625$). Follow-up benchmarks should target $n \ge 12$ families with calibrated intermediate difficulty across all instances so ceiling/floor ties cannot collapse permutation power.
+  \item \textbf{Local freeze vs.\ external preregistration:} While cryptographic hashes prove internal integrity between \path{PROTOCOL_FREEZE.json}, \path{transcripts_manifest.json}, and \path{HELDOUT_INSTANCES.json}, the freeze was local rather than timestamped at an external registry; future waves should publish the protocol hash on an external public ledger prior to dispatch.
+  \item \textbf{Synthesizer skill matters as much as proposal diversity:} The sharp divergence between \texttt{claude} ($1/10 \to 9/10$) and \texttt{codex} ($1/10 \to 1/10$) on \texttt{synth\_css\_dist} shows that cross-family proposals unlock major gains \emph{only when the final synthesizer can recognize and integrate a superior foreign encoding strategy}.
+\end{itemize}
+
+\subsection{Offline Verification of Archived Receipts and Post-Collection Instances}
+The companion archive \path{sat-synth-bench} ships \path{PROTOCOL_FREEZE.json}, all $7$ portable frozen scripts (\path{families.py}, \path{verifier_v2.py}, \path{prompts.py}, \path{kvm_eval_worker.py}, \path{encode_helper.py}, \path{blrat_to_alrat.py}, \path{stats_and_eval.py}), \path{transcripts_manifest.json} ($216/216$ completed slots, $0$ fallbacks), all $216$ extracted round artifacts including all $54$ final \texttt{c4} encoders (\path{scored_encoders/}), \path{HELDOUT_INSTANCES.json} ($60$ instances), full KVM evaluation receipts (\path{results/heldout_results.json}), exact rational summaries, and the zero-dependency offline verifier:
+\begin{center}
+  \texttt{python3 -O -B verify\_wave3.py}
+\end{center}
+which verifies every SHA-256 hash in \path{SHA256SUMS}, checks all $7/7$ frozen scripts against \path{PROTOCOL_FREEZE.json}, recomputes \texttt{HELDOUT\_SEED} from the $216$ transcripts, bit-for-bit regenerates all $60$ held-out instances, and recomputes every table entry and exact sign-flip $p$-value in \texttt{fractions.Fraction} arithmetic.
+
+For full transparency on the verification boundary: (i)~two host-specific API dispatchers (\texttt{blind\_runner.py}, \texttt{orchestrator.py}) contain local paths and are omitted while remaining attested by SHA-256 digests in \path{PROTOCOL_FREEZE.json}; (ii)~raw LLM conversation transcripts, raw KVM \texttt{.blrat} proof blobs, and the pre-scoring \texttt{dev\_shootout.json} log are not bundled in the lightweight Git repository (all $216$ extracted round artifacts, all $54$ final \texttt{c4} encoders, and all $66$ encoder KVM evaluation receipts are included verbatim, and any encoder can be re-evaluated locally via \path{kvm_eval_worker.py}); (iii)~\path{stats_and_eval.py} is retained unmodified at its frozen SHA-256 (floating-point implementation), whereas \path{verify_wave3.py} implements the pre-data exact \texttt{fractions.Fraction} amendment (Deviation~\#3); (iv)~in \path{kvm_eval_worker.py}, the \texttt{SAT} branch enforces the $90.0$\,CPU-s cap during encoding and solving rather than post-decoding, and auditing \path{results/heldout_results.json} confirms $0/74$ verified \texttt{SAT} solves exceeded $90.0$\,s ($\max = 26.13$\,s) and $0/345$ verified \texttt{UNSAT} solves exceeded $90.0$\,s ($\max = 88.32$\,s); and (v)~\path{PROTOCOL_FREEZE.json} is preserved byte-for-byte to maintain \texttt{protocol\_sha256} and therefore retains benign local runner metadata fields (containing no secrets or credentials).
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

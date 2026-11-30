@@ -1,0 +1,404 @@
+"""Exact SAT encoder for Reversible Clifford CNOT Synthesis over GF(2)."""
+
+from __future__ import annotations
+
+
+class _CNF:
+    def __init__(self) -> None:
+        self.nvars = 0
+        self.clauses: list[list[int]] = []
+
+    def new(self) -> int:
+        self.nvars += 1
+        return self.nvars
+
+    def new_vec(self, k: int) -> list[int]:
+        start = self.nvars + 1
+        self.nvars += k
+        return list(range(start, start + k))
+
+    def new_mat(self, n: int) -> list[list[int]]:
+        return [self.new_vec(n) for _ in range(n)]
+
+    def add_or(self, a: int, b: int) -> int:
+        y = self.new()
+        add = self.clauses.append
+        add([-a, y])
+        add([-b, y])
+        add([-y, a, b])
+        return y
+
+    def add_one_hot_cond(self, xs: list[int], active: int) -> list[int]:
+        """Encode (sum(xs) == active) and return prefix vars s[k] <-> OR_{i<=k} xs[i] for k < n-1."""
+        n = len(xs)
+        add = self.clauses.append
+        s = [xs[0]] + [self.new() for _ in range(n - 2)] + [active]
+        for k in range(1, n):
+            prev, cur, xk = s[k - 1], s[k], xs[k]
+            add([-prev, cur])
+            add([-xk, cur])
+            add([-cur, prev, xk])
+            add([-prev, -xk])
+        return s[:-1]
+
+    def add_lt_cond(self, cond: int, s_a: list[int], x_b0: int, s_b: list[int]) -> None:
+        """Encode cond -> (idx(x_a) < idx(x_b)) using prefix order vars s_a, s_b."""
+        add = self.clauses.append
+        add([-cond, -x_b0])
+        for k in range(1, len(s_b)):
+            add([-cond, -s_b[k], s_a[k - 1]])
+        add([-cond, s_a[-1]])
+
+    def add_amk(self, xs: list[int], k: int) -> None:
+        """Trimmed Sinz sequential counter for sum(xs) <= k."""
+        m = len(xs)
+        if k >= m:
+            return
+        add = self.clauses.append
+        if k == 0:
+            for x in xs:
+                add([-x])
+            return
+        if k == m - 1:
+            add([-x for x in xs])
+            return
+        if k == 1:
+            prev = xs[0]
+            for i in range(1, m - 1):
+                cur = self.new()
+                add([-prev, cur])
+                add([-xs[i], cur])
+                add([-prev, -xs[i]])
+                prev = cur
+            add([-prev, -xs[m - 1]])
+            return
+        prev_row = [xs[0]]
+        for i in range(1, m - 1):
+            j_max = min(i + 1, k)
+            cur_row = self.new_vec(j_max)
+            xi = xs[i]
+            add([-xi, cur_row[0]])
+            for j in range(len(prev_row)):
+                add([-prev_row[j], cur_row[j]])
+            for j in range(1, j_max):
+                add([-xi, -prev_row[j - 1], cur_row[j]])
+            if i >= k:
+                add([-xi, -prev_row[k - 1]])
+            prev_row = cur_row
+        add([-xs[m - 1], -prev_row[k - 1]])
+
+
+def _invert_gf2(mat: list[list[int]]) -> list[list[int]] | None:
+    n = len(mat)
+    aug: list[tuple[int, int]] = []
+    for r in range(n):
+        bits = 0
+        for c, val in enumerate(mat[r]):
+            if val:
+                bits |= 1 << c
+        aug.append((bits, 1 << r))
+    for col in range(n):
+        bit = 1 << col
+        pivot = next((r for r in range(col, n) if aug[r][0] & bit), -1)
+        if pivot == -1:
+            return None
+        if pivot != col:
+            aug[col], aug[pivot] = aug[pivot], aug[col]
+        p_l, p_r = aug[col]
+        for r in range(n):
+            if r != col and (aug[r][0] & bit):
+                aug[r] = (aug[r][0] ^ p_l, aug[r][1] ^ p_r)
+    return [[(aug[r][1] >> c) & 1 for c in range(n)] for r in range(n)]
+
+
+def _encode_step(
+    cnf: _CNF, n: int, active_t: int, mat_cur: list[list[int]],
+    mat_nxt: list[list[int]] | None, target_const: list[list[int]] | None,
+    ctrl: list[int], targ: list[int], v: list[int], link_next: bool,
+) -> None:
+    add = cnf.clauses.append
+    add([-active_t] + v)
+    for vj in v:
+        add([-vj, active_t])
+    if target_const is not None:
+        for i in range(n):
+            ci, row = ctrl[i], target_const[i]
+            for j in range(n):
+                add([-ci, v[j] if row[j] else -v[j]])
+        for r in range(n):
+            tr, cur_r, tgt_r = targ[r], mat_cur[r], target_const[r]
+            for j in range(n):
+                m0, vj = cur_r[j], v[j]
+                if tgt_r[j]:
+                    add([tr, m0])
+                    add([vj, m0])
+                    add([-tr, -vj, -m0])
+                else:
+                    add([tr, -m0])
+                    add([vj, -m0])
+                    add([-tr, -vj, m0])
+        return
+    assert mat_nxt is not None
+    ref = mat_nxt if link_next else mat_cur
+    for i in range(n):
+        ci, ref_i = ctrl[i], ref[i]
+        for j in range(n):
+            add([-ci, -ref_i[j], v[j]])
+            add([-ci, ref_i[j], -v[j]])
+    for r in range(n):
+        tr, cur_r, nxt_r = targ[r], mat_cur[r], mat_nxt[r]
+        for j in range(n):
+            m0, m1, vj = cur_r[j], nxt_r[j], v[j]
+            add([tr, -m0, m1])
+            add([tr, m0, -m1])
+            add([vj, -m0, m1])
+            add([vj, m0, -m1])
+            add([-tr, -vj, -m0, -m1])
+            add([-tr, -vj, m0, m1])
+
+
+def encode(instance: dict) -> tuple[int, list[list[int]], dict]:
+    n = int(instance["n_qubits"])
+    T = int(instance["budget"])
+    A = [[int(x) & 1 for x in row] for row in instance["target"]]
+
+    if T < 0:
+        return 1, [[1], [-1]], {"c": [], "tau": []}
+    if n == 0:
+        return 1, [[1]], {"c": [], "tau": []}
+
+    cnf = _CNF()
+    add = cnf.clauses.append
+    if n == 1 or T == 0:
+        m0 = cnf.new_mat(n)
+        for r in range(n):
+            for j in range(n):
+                add([m0[r][j] if r == j else -m0[r][j]])
+                add([m0[r][j] if A[r][j] else -m0[r][j]])
+        return cnf.nvars, cnf.clauses, {"c": [], "tau": []}
+
+    # Gate selection and trailing-noop canonicalization (active[0] >= ... >= active[T-1]).
+    active = cnf.new_vec(T)
+    c_vars = [cnf.new_vec(n) for _ in range(T)]
+    tau_vars = [cnf.new_vec(n) for _ in range(T)]
+    s_c: list[list[int]] = []
+    s_tau: list[list[int]] = []
+    for t in range(T):
+        if t > 0:
+            add([-active[t], active[t - 1]])
+        s_c.append(cnf.add_one_hot_cond(c_vars[t], active[t]))
+        s_tau.append(cnf.add_one_hot_cond(tau_vars[t], active[t]))
+        for i in range(n):
+            add([-c_vars[t][i], -tau_vars[t][i]])
+
+    # Exact state after step 0: M[1][r][r] = 1, M[1][r][j] <-> (tau[0][r] & c[0][j]) for r != j.
+    m: list[list[list[int]] | None] = [None] + [cnf.new_mat(n) for _ in range(1, T)]
+    m1 = m[1]
+    assert m1 is not None
+    for r in range(n):
+        tr0 = tau_vars[0][r]
+        for j in range(n):
+            if r == j:
+                add([m1[r][j]])
+            else:
+                cj0, mv = c_vars[0][j], m1[r][j]
+                add([-mv, tr0])
+                add([-mv, cj0])
+                add([-tr0, -cj0, mv])
+
+    if T == 1:
+        for r in range(n):
+            for j in range(n):
+                add([m1[r][j] if A[r][j] else -m1[r][j]])
+        return cnf.nvars, cnf.clauses, {"c": c_vars, "tau": tau_vars}
+
+    # Dual matrix P[t] = (M[t])^{-T} evolves with swapped (ctrl, targ) from I_n to B = A^{-T}.
+    inv_a = _invert_gf2(A)
+    B = [[inv_a[c][r] for c in range(n)] for r in range(n)] if inv_a is not None else None
+    p: list[list[list[int]] | None] = [None] * T
+    if B is not None:
+        p[1] = [[m1[c][r] for c in range(n)] for r in range(n)]
+        for t in range(2, T):
+            p[t] = cnf.new_mat(n)
+
+    half = (T + 1) // 2
+    for t in range(1, T):
+        is_last = t == T - 1
+        link_next = t >= half
+        mt, pt = m[t], p[t]
+        assert mt is not None
+        _encode_step(cnf, n, active[t], mt, None if is_last else m[t + 1],
+                     A if is_last else None, c_vars[t], tau_vars[t], cnf.new_vec(n), link_next)
+        if B is not None:
+            assert pt is not None
+            _encode_step(cnf, n, active[t], pt, None if is_last else p[t + 1],
+                         B if is_last else None, tau_vars[t], c_vars[t], cnf.new_vec(n), link_next)
+        if t >= 2:
+            for r in range(n):
+                add(mt[r])
+                add([mt[k][r] for k in range(n)])
+                if pt is not None:
+                    add(pt[r])
+                    add([pt[k][r] for k in range(n)])
+
+    # Forward & backward reachability trackers + Sinz cardinality bounds.
+    done_t: list[list[int]] = [[] for _ in range(T)]
+    done_c: list[list[int]] = [[] for _ in range(T)]
+    done_t[1], done_c[1] = tau_vars[0], c_vars[0]
+    for t in range(2, T):
+        done_t[t] = [cnf.add_or(done_t[t - 1][r], tau_vars[t - 1][r]) for r in range(n)]
+        done_c[t] = [cnf.add_or(done_c[t - 1][j], c_vars[t - 1][j]) for j in range(n)]
+        if t < n:
+            cnf.add_amk(done_t[t], t)
+            cnf.add_amk(done_c[t], t)
+        mt, pt = m[t], p[t]
+        assert mt is not None
+        for r in range(n):
+            dt, dc = done_t[t][r], done_c[t][r]
+            for j in range(n):
+                add([dt, mt[r][j] if r == j else -mt[r][j]])
+                add([dc, mt[j][r] if r == j else -mt[j][r]])
+                if pt is not None:
+                    add([dt, pt[j][r] if r == j else -pt[j][r]])
+                    add([dc, pt[r][j] if r == j else -pt[r][j]])
+
+    rem_t: list[list[int]] = [[] for _ in range(T)]
+    rem_c: list[list[int]] = [[] for _ in range(T)]
+    rem_t[T - 1], rem_c[T - 1] = tau_vars[T - 1], c_vars[T - 1]
+    for t in range(T - 2, -1, -1):
+        rem_t[t] = [cnf.add_or(tau_vars[t][r], rem_t[t + 1][r]) for r in range(n)]
+        rem_c[t] = [cnf.add_or(c_vars[t][j], rem_c[t + 1][j]) for j in range(n)]
+        at = active[t]
+        for r in range(n):
+            add([-rem_t[t][r], at])
+            add([-rem_c[t][r], at])
+        if 2 <= T - t < n:
+            cnf.add_amk(rem_t[t], T - t)
+            cnf.add_amk(rem_c[t], T - t)
+        if t >= 1:
+            mt, pt = m[t], p[t]
+            assert mt is not None
+            for r in range(n):
+                rt, rc = rem_t[t][r], rem_c[t][r]
+                for j in range(n):
+                    add([rt, mt[r][j] if A[r][j] else -mt[r][j]])
+                    if pt is not None and B is not None:
+                        add([rc, pt[r][j] if B[r][j] else -pt[r][j]])
+
+    diff_rows = [r for r in range(n) if any(A[r][j] != (1 if r == j else 0) for j in range(n))]
+    diff_cols = [j for j in range(n) if any(A[r][j] != (1 if r == j else 0) for r in range(n))]
+    if diff_rows:
+        add([active[0]])
+    for r in diff_rows:
+        add([rem_t[0][r]])
+        for t in range(1, T):
+            add([done_t[t][r], rem_t[t][r]])
+    for j in diff_cols:
+        add([rem_c[0][j]])
+        for t in range(1, T):
+            add([done_c[t][j], rem_c[t][j]])
+
+    # Component-size weight bounds: after s CNOTs from I, any row has weight <= s + 1 (and diag=1 at s=1).
+    for r in range(n):
+        t_req = max(1 if A[r][r] == 0 else 0, sum(A[r]) - 2)
+        if t_req >= 1:
+            add([rem_t[min(t_req, T - 1)][r]])
+    if inv_a is not None and B is not None:
+        for r in range(n):
+            t_req = max(1 if B[r][r] == 0 else 0, sum(B[r]) - 2)
+            if t_req >= 1:
+                add([rem_c[min(t_req, T - 1)][r]])
+            inv_r = inv_a[r]
+            wi = sum(inv_r)
+            s_req = max(1 if inv_r[r] == 0 else 0, wi - 2)
+            if s_req >= 1:
+                add([done_t[max(1, T - s_req)][r]])
+            elif wi == 2:
+                add([done_t[T - 1][r], c_vars[T - 1][next(i for i in range(n) if i != r and inv_r[i])]])
+            col_r = [A[k][r] for k in range(n)]
+            wc = sum(col_r)
+            sc_req = max(1 if A[r][r] == 0 else 0, wc - 2)
+            if sc_req >= 1:
+                add([done_c[max(1, T - sc_req)][r]])
+            elif wc == 2:
+                add([done_c[T - 1][r], tau_vars[T - 1][next(i for i in range(n) if i != r and col_r[i])]])
+
+    # Sound symmetry breaking on the unique lex-min shortest sequence under (targ, ctrl).
+    eq_tt1, eq_cc1, eq_ct1, eq_tc1 = [0] * T, [0] * T, [0] * T, [0] * T
+    for t in range(1, T):
+        for i in range(1, n):
+            for j in range(i):
+                add([-tau_vars[t - 1][i], -tau_vars[t][j], c_vars[t - 1][j], c_vars[t][i]])
+        et, ec, ect, etc = cnf.new(), cnf.new(), cnf.new(), cnf.new()
+        eq_tt1[t], eq_cc1[t], eq_ct1[t], eq_tc1[t] = et, ec, ect, etc
+        add([-ect, active[t]])
+        add([-etc, active[t]])
+        for i in range(n):
+            add([-tau_vars[t - 1][i], -tau_vars[t][i], et])
+            add([-c_vars[t - 1][i], -c_vars[t][i], ec])
+            add([-c_vars[t - 1][i], -tau_vars[t][i], ect])
+            add([-ect, -c_vars[t - 1][i], tau_vars[t][i]])
+            add([-tau_vars[t - 1][i], -c_vars[t][i], etc])
+            add([-etc, -tau_vars[t - 1][i], c_vars[t][i]])
+        cnf.add_lt_cond(et, s_c[t - 1], c_vars[t][0], s_c[t])
+        cnf.add_lt_cond(ec, s_tau[t - 1], tau_vars[t][0], s_tau[t])
+
+    for t in range(2, T):
+        ec2, et2, etc2, ect2 = cnf.new(), cnf.new(), cnf.new(), cnf.new()
+        for i in range(n):
+            add([-c_vars[t - 2][i], -c_vars[t][i], ec2])
+            add([-tau_vars[t - 2][i], -tau_vars[t][i], et2])
+            add([-tau_vars[t - 2][i], -c_vars[t][i], etc2])
+            add([-c_vars[t - 2][i], -tau_vars[t][i], ect2])
+            add([-ec2, -et2, -tau_vars[t][i], c_vars[t - 1][i]])
+            add([-ec2, -et2, -c_vars[t][i], tau_vars[t - 1][i]])
+        # Canonical SWAP and length-3 reverse-pair conjugations.
+        ra, r_bc, rd = cnf.new(), cnf.new(), cnf.new()
+        add([-ec2, -et2, ra])
+        add([-eq_ct1[t], -eq_tc1[t], -eq_tc1[t - 1], ra])
+        cnf.add_lt_cond(ra, s_tau[t], c_vars[t][0], s_c[t])
+        add([-eq_ct1[t - 1], -eq_tc1[t - 1], -eq_ct1[t], r_bc])
+        add([-eq_ct1[t], -eq_tc1[t], -eq_ct1[t - 1], r_bc])
+        cnf.add_lt_cond(r_bc, s_tau[t - 2], c_vars[t - 2][0], s_c[t - 2])
+        add([-eq_ct1[t - 1], -eq_tc1[t - 1], -eq_tc1[t], rd])
+        for k in range(n - 1):
+            add([-rd, -s_tau[t][k], s_tau[t - 2][k]])
+        # All 6 permutations of {(a,b), (b,c), (a,c)} reduce from length 3 to length 2.
+        add([-eq_tc1[t - 1], -eq_tt1[t], -ec2])
+        add([-eq_ct1[t - 1], -et2, -eq_cc1[t]])
+        add([-eq_cc1[t - 1], -et2, -eq_tc1[t]])
+        add([-eq_tt1[t - 1], -ec2, -eq_ct1[t]])
+        add([-eq_cc1[t - 1], -eq_tt1[t], -etc2])
+        add([-eq_tt1[t - 1], -eq_cc1[t], -ect2])
+        # Cartier-Foata left-shift lex-min across non-adjacent commuting gates.
+        slide_next = cnf.new()
+        add([-active[t], eq_ct1[t], eq_tc1[t], slide_next])
+        for k in range(n - 1):
+            add([-slide_next, -s_tau[t][k], s_tau[t - 1][k]])
+        for a in range(t - 2, max(-1, t - 21), -1):
+            d_ct, d_tc = cnf.new(), cnf.new()
+            for i in range(n):
+                add([-d_ct, -c_vars[a][i], tau_vars[t][i]])
+                add([-d_tc, -tau_vars[a][i], c_vars[t][i]])
+            sl = cnf.new()
+            add([-slide_next, d_ct, d_tc, sl])
+            for k in range(n - 1):
+                add([-sl, -s_tau[t][k], s_tau[a][k]])
+            same_t = cnf.new()
+            for i in range(n):
+                add([-sl, -tau_vars[a][i], -tau_vars[t][i], same_t])
+            cnf.add_lt_cond(same_t, s_c[a], c_vars[t][0], s_c[t])
+            slide_next = sl
+
+    return cnf.nvars, cnf.clauses, {"c": c_vars, "tau": tau_vars}
+
+
+def decode(model_lits: list[int], instance: dict, meta: dict) -> dict:
+    pos = {lit for lit in model_lits if lit > 0}
+    gates: list[list[int]] = []
+    for cv, tv in zip(meta["c"], meta["tau"]):
+        ctrl = next((i for i, v in enumerate(cv) if v in pos), None)
+        targ = next((i for i, v in enumerate(tv) if v in pos), None)
+        if ctrl is not None and targ is not None:
+            gates.append([ctrl, targ])
+    return {"gates": gates}

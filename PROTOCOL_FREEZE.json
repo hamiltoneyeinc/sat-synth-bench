@@ -1,0 +1,585 @@
+{
+  "benchmark": "SAT-SYNTH-BENCH (Experiment B)",
+  "protocol_version": "2.0-post-cp2",
+  "registration_status": "LOCALLY FROZEN PROTOCOL \u2014 NOT EXTERNALLY PREREGISTERED",
+  "frozen_utc": "2026-11-27T05:35:12Z",
+  "protocol_seed": 20261126,
+  "authorization": {
+    "owner_mode": "subscriptions_0usd (Chris 2026-11-26 22:31 EST)",
+    "claude_headless_auth_cap": 84,
+    "daily_cap_total": 35,
+    "daily_cap_per_provider": 12,
+    "campaign_hard_cap": 252,
+    "call_timeout_s": 1200,
+    "blackout_et": "01:30-04:00 ET blackout; zero model calls launched after 01:05 ET (25m pre-blackout margin for 1200s call_timeout_s); zero VMs running past 01:25 ET",
+    "hard_quota_pause_rule": "Pause ENTIRE experiment immediately in ledger.db if ANY subscription quota (Claude, Codex, or Gemini) runs out. Non-quota harness guard refusal parks ONLY that provider.",
+    "shared_counter_enforcement": "Append-only SQLite table model_call_attempts counts every dry-run, scored, error, timeout, fallback, and rerun invocation against daily/provider/campaign/Claude caps before dispatch."
+  },
+  "pinned_models": {
+    "claude": {
+      "model": "claude-fable-5-2",
+      "effort": "high"
+    },
+    "codex": {
+      "model": "gpt-6.2-sol",
+      "effort": "xhigh"
+    },
+    "neon": {
+      "model": "gemini-4-neon-high",
+      "effort": "high"
+    }
+  },
+  "pinned_binaries_and_flags": {
+    "cadical_3_1_0_sha256": "d350be4436b7955ab22b4cf85dc6945aa72b8277ee7b003752bdcb2360e50734",
+    "cadical_flags": "--lrat=true --binary=true --modelalllits=true",
+    "cake_lpr_sha256": "29e02af756c1f0fc4ccac78e9a908e0d8ef01201786f257f1b27b26603390798",
+    "cake_lpr_flags": "--CML_HEAP_SIZE=1536 --CML_STACK_SIZE=256",
+    "lrat_check_cpp_sha256": "04bd10ead09c9f5beb063f3dacc5c6dd66e0f5c92b9a213588dd0ea194dd85ed",
+    "kvm_rootfs_sha256": "27beb72ae58eb2a72d3f05a8bb7aba2e4e41334730678c7fd3fe23d54429e0e0",
+    "kvm_vmlinuz_sha256": "cee36e261749483e951c8229eb1aeeb768af6c28f493421a52b3916885ce913f",
+    "kvm_initrd_sha256": "4b3818a0354fdb8842bb94ee3dc43a3756fdc6ddd4ec500b3a22d35fba22140e"
+  },
+  "coordinator_firewall_spec": {
+    "channel_isolation": {
+      "claude": "empty cwd /tmp/blind-empty-claude, --tools '' --mcp-config '{\"mcpServers\":{}}' --strict-mcp-config --no-session-persistence --setting-sources ''",
+      "codex": "empty cwd /tmp/blind-empty-codex, CODEX_CLAUDE_FALLBACK=0, --sandbox read-only, web_search=disabled, hooks/memories/shell/exec/browser disabled",
+      "neon": "empty cwd /tmp/blind-empty-neon, TRIO_GEMINI_RESEARCH=1, --sandbox --mode '' --disable-slash-commands, --settings denying all 23 agy tools"
+    },
+    "permitted_information_flow": {
+      "proposal_call": "Receives ONLY FAMILY_SPECS[family] + ENCODER_CONTRACT (zero calibration instances, zero solver feedback, zero other arm outputs).",
+      "iterative_revision_call": "Receives ONLY FAMILY_SPECS[family] + ENCODER_CONTRACT + mechanically extracted code block from previous turn (t-1) of the SAME arm/block.",
+      "synthesis_call": "Receives ONLY FAMILY_SPECS[family] + ENCODER_CONTRACT + 3 mechanically extracted code blocks from calls 1-3 of the SAME arm/block."
+    },
+    "coordinator_prohibitions": "Coordinator extracts the final fenced python code block via regex ONLY; ZERO edits, syntax repairs, re-prompts, or execution feedback during generation. Pure Encoding Rule forbids embedded Python search/backtracking/heuristic solvers.",
+    "canary_attestation": {
+      "positive_control": "Verified unisolated context_planner.plan() injects vps-lessons-rollout-20261125/challenger-brief-r3.md.",
+      "isolated_channels": "3/3 channels (claude-fable-5-2 high, gpt-6.2-sol xhigh, gemini-4-neon-*) leaked neither disk nor memory canary and returned transport-attested served model IDs; per-call served_model logged in ledger.db.",
+      "artifact": "phase0-artifacts/canary/"
+    }
+  },
+  "campaign_matrix_and_retry_spec": {
+    "structure": "6 unseen families x 3 synthesizers (claude, codex, neon) = 18 blocks x 3 AI arms (triharness_3fam, samefam_blind, single_iterative) x 4 calls = 216 core slots (72/provider, 72/arm).",
+    "triharness_3fam_calls": "Calls 1-3: 1 blind proposal each from claude, codex, neon. Call 4: synthesizer (block's provider) synthesizes the 3 blind proposals.",
+    "samefam_blind_calls": "Calls 1-3: 3 independent blind proposals from block's provider. Call 4: same provider synthesizes its 3 blind proposals.",
+    "single_iterative_calls": "Call 1: blind proposal from block's provider. Calls 2-4: sequential self-audit/revision turns by same provider (zero execution feedback).",
+    "latin_square_arm_order_counts": {
+      "triharness_3fam": [
+        6,
+        6,
+        6
+      ],
+      "samefam_blind": [
+        6,
+        6,
+        6
+      ],
+      "single_iterative": [
+        6,
+        6,
+        6
+      ]
+    },
+    "anti_seed_grinding_retry_rule": "First valid non-fallback rc=0 transcript for a core slot is immutable and final. At most 1 rerun (MAX_ATTEMPTS_PER_CALL=2, strictly inside the 36-call buffer, <=252 campaign total, <=84 Claude) is permitted ONLY if attempt 1 returned rc!=0 (non-quota) or is_fallback=True. No discretionary reruns or deletions.",
+    "canonical_hash_rules": {
+      "protocol_sha256": "SHA-256 of UTF-8 JSON serialization of PROTOCOL_FREEZE excluding the top-level 'protocol_sha256' key, with sort_keys=True and separators=(',', ':').",
+      "all_arm_transcripts_sha256": "SHA-256 of UTF-8 newline-joined '{call_id}:{response_sha256}' over all 216 resolved core slots sorted lexicographically by ASCII call_id.",
+      "heldout_seed_formula": "HELDOUT_SEED = SHA256(protocol_sha256 + all_arm_transcripts_sha256) computed strictly AFTER all 216 core slots resolve (zero held-out instances exist beforehand).",
+      "instance_seed_formula": "N_eval = 10 held-out instances per family (60 total); for f_idx in 0..5, i in 0..9: seed = (int(HELDOUT_SEED[:16], 16) + f_idx * 1000003 + i * 97) % (2**31 - 1)."
+    },
+    "fail_closed_preflight": "orchestrator.py --run-waves verifies live protocol_sha256 and all 9 frozen harness file SHA-256 digests before releasing any scored call."
+  },
+  "scored_families": [
+    "list_coloring",
+    "additive_comb",
+    "synth_css_dist",
+    "clifford_cnot_synth",
+    "covering_const_wt",
+    "l21_labeling"
+  ],
+  "dev_only_families": [
+    "dev_tri_pack",
+    "dev_graph_kcolor"
+  ],
+  "disjointness_guarantees": {
+    "qarena_excluded": "All QArena #506/#507 and QArena board matrices strictly excluded; synth_css_dist generates fresh synthetic generalized-bicycle codes.",
+    "clifford_open_gaps_excluded": [
+      "07q_33936",
+      "07q_55125",
+      "07q_99346"
+    ],
+    "clifford_budget_disjointness": "Calibrated clifford_cnot_synth decision budget T=10 is strictly disjoint from the [14, 15] open-gap budget range.",
+    "triangular_packing_dev_only": true,
+    "calibration_seeds_strictly_dev": "Calibration used dev seeds 4000..4009 (initial) and 5000..5009 (fresh post-CP2 verification); zero calibration instances are ever exposed to generation arms."
+  },
+  "reference_distinct_from_direct": {
+    "list_coloring": "Sinz sequential-counter AMO + maximal clique (>=4) color-AMO strengthening (vs pairwise AMO in direct)",
+    "additive_comb": "Sinz AMO + minimal non-subsumed forbidden tuples + identical-rule color symmetry breaking (vs pairwise + raw tuples in direct)",
+    "synth_css_dist": "Greedy stabilizer-RREF weight-reduction of logical quotient basis vectors before XOR-Tseitin + Sinz AMK (vs unreduced nullspace basis in direct)",
+    "clifford_cnot_synth": "Sinz step-AMO + suffix noop pushing + anti-self-cancellation + canonical lex ordering of disjoint adjacent CNOTs (vs pairwise AMO, no symmetry breaking in direct)",
+    "covering_const_wt": "One-sided overlap Tseitin + strict lexicographic codeword row ordering X[0] < ... < X[M-1] (vs full biconditional Tseitin, no symmetry breaking in direct)",
+    "l21_labeling": "Sinz label-AMO + exact label-reflection symmetry breaking f(v0) <= span//2 on highest-degree vertex (vs pairwise AMO, no reflection breaking in direct)"
+  },
+  "calibrated_params": {
+    "list_coloring": {
+      "n": 108,
+      "edge_p": 0.21,
+      "palette": 9,
+      "list_k": 5,
+      "jumps": [
+        1,
+        3
+      ]
+    },
+    "additive_comb": {
+      "N": 96,
+      "k": 4,
+      "mode": "random_weighted_schur",
+      "n_fixed_schur": 2,
+      "eq_pool": [
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "ap_len": 0,
+      "distinct": true,
+      "vary_ap": true
+    },
+    "synth_css_dist": {
+      "L": 60,
+      "w_poly": 4,
+      "max_weight": 9,
+      "max_k": 20
+    },
+    "clifford_cnot_synth": {
+      "n_qubits": 7,
+      "gen_steps": 20,
+      "budget": 10
+    },
+    "covering_const_wt": {
+      "N": 12,
+      "w": 5,
+      "d_min": 6,
+      "M": 12,
+      "n_forbid_pairs": 3
+    },
+    "l21_labeling": {
+      "n": 30,
+      "edge_p": 0.15,
+      "span": 12
+    }
+  },
+  "calibration_direct_90s_summary": {
+    "pooled_solved": 17,
+    "pooled_total": 60,
+    "pooled_rate_pct": 28.3,
+    "per_family": {
+      "list_coloring": {
+        "solved": 4,
+        "total": 10,
+        "rate_pct": 40.0,
+        "sat": 0,
+        "unsat": 4,
+        "cpus": [
+          90.4,
+          90.2,
+          16.7,
+          23.5,
+          90.2,
+          34.6,
+          90.2,
+          90.3,
+          90.4,
+          10.6
+        ],
+        "statuses": [
+          "TIMEOUT",
+          "TIMEOUT",
+          "UNSAT_VERIFIED",
+          "UNSAT_VERIFIED",
+          "TIMEOUT",
+          "UNSAT_VERIFIED",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "UNSAT_VERIFIED"
+        ]
+      },
+      "additive_comb": {
+        "seeds": "5000..5009",
+        "solved": 2,
+        "total": 10,
+        "rate_pct": 20.0,
+        "sat": 2,
+        "unsat": 0,
+        "cpus": [
+          90.3,
+          12.0,
+          90.4,
+          90.3,
+          3.0,
+          90.4,
+          90.3,
+          90.3,
+          90.1,
+          90.1
+        ],
+        "statuses": [
+          "TIMEOUT",
+          "SAT_VERIFIED",
+          "TIMEOUT",
+          "TIMEOUT",
+          "SAT_VERIFIED",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT"
+        ]
+      },
+      "synth_css_dist": {
+        "seeds": "5000..5009",
+        "solved": 2,
+        "total": 10,
+        "rate_pct": 20.0,
+        "sat": 1,
+        "unsat": 1,
+        "cpus": [
+          90.3,
+          79.7,
+          0.0,
+          90.2,
+          90.4,
+          90.3,
+          90.3,
+          90.4,
+          90.3,
+          90.2
+        ],
+        "statuses": [
+          "TIMEOUT",
+          "UNSAT_VERIFIED",
+          "SAT_VERIFIED",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT"
+        ]
+      },
+      "clifford_cnot_synth": {
+        "solved": 2,
+        "total": 10,
+        "rate_pct": 20.0,
+        "sat": 1,
+        "unsat": 1,
+        "cpus": [
+          0.7,
+          90.4,
+          90.4,
+          90.3,
+          90.3,
+          90.4,
+          90.3,
+          90.4,
+          67.4,
+          90.2
+        ],
+        "statuses": [
+          "SAT_VERIFIED",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "UNSAT_VERIFIED",
+          "TIMEOUT"
+        ]
+      },
+      "covering_const_wt": {
+        "solved": 4,
+        "total": 10,
+        "rate_pct": 40.0,
+        "sat": 4,
+        "unsat": 0,
+        "cpus": [
+          90.4,
+          90.3,
+          0.4,
+          0.2,
+          90.3,
+          90.3,
+          90.4,
+          0.3,
+          0.5,
+          90.2
+        ],
+        "statuses": [
+          "TIMEOUT",
+          "TIMEOUT",
+          "SAT_VERIFIED",
+          "SAT_VERIFIED",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "SAT_VERIFIED",
+          "SAT_VERIFIED",
+          "TIMEOUT"
+        ]
+      },
+      "l21_labeling": {
+        "seeds": "5000..5009",
+        "solved": 3,
+        "total": 10,
+        "rate_pct": 30.0,
+        "sat": 0,
+        "unsat": 3,
+        "cpus": [
+          90.4,
+          90.1,
+          90.3,
+          90.3,
+          77.0,
+          90.3,
+          89.0,
+          67.1,
+          90.9,
+          70.0
+        ],
+        "statuses": [
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "TIMEOUT",
+          "UNSAT_VERIFIED",
+          "TIMEOUT",
+          "UNSAT_VERIFIED",
+          "UNSAT_VERIFIED",
+          "TIMEOUT",
+          "TIMEOUT"
+        ]
+      }
+    }
+  },
+  "soundness_and_buggy_audit": {
+    "direct_and_reference_soundness": "8/8 families (62/62 cases across direct + reference) 100% PASS with dual cake_lpr + lrat-check UNSAT and dual verifier v1+v2 SAT in expB-cal-01/02.",
+    "deliberate_buggy_dev_encoders_caught": "4/4 (100%) caught in expB-cal-02: (1) missing edge constraint (false SAT caught by v1+v2), (2) dropped color / over-constraint (false UNSAT caught by soundness SAT case), (3) inverted color mapping in decode (caught by v1+v2), (4) malformed out-of-range literal (caught by DIMACS validator).",
+    "blind_verifier_v2_agreement": "15/15 cross-author checks PASS (0 disagreements) across all 8 families.",
+    "dev_shootout_dual_verification": "6/6 AI dev encoders + 2 direct baselines verified 100% sound and 12/12 solved in expB-dryrun-dev2 with dual cake_lpr + blrat_to_alrat + lrat-check."
+  },
+  "dev_best_provider_selection": {
+    "selection_rule": "Lexicographic tuple (-solved, -sound_families, +total_cpu_s, provider_asc) across 12 dev instances (6 dev_tri_pack + 6 dev_graph_kcolor) in expB-dryrun-dev2 prior to any scored call",
+    "shootout_artifact": "sat-synth-bench/calibration/dev_shootout.json",
+    "best_single_provider_on_dev": "neon",
+    "ranking": [
+      "neon",
+      "codex",
+      "claude"
+    ],
+    "metrics": {
+      "claude": {
+        "solved": 12,
+        "total": 12,
+        "sound_families": 2,
+        "total_cpu_s": 14.699,
+        "details": [
+          {
+            "family": "dev_tri_pack",
+            "sound": true,
+            "sound_passed": 6,
+            "sound_total": 6,
+            "solved": 6,
+            "total": 6
+          },
+          {
+            "family": "dev_graph_kcolor",
+            "sound": true,
+            "sound_passed": 6,
+            "sound_total": 6,
+            "solved": 6,
+            "total": 6
+          }
+        ]
+      },
+      "codex": {
+        "solved": 12,
+        "total": 12,
+        "sound_families": 2,
+        "total_cpu_s": 11.386,
+        "details": [
+          {
+            "family": "dev_tri_pack",
+            "sound": true,
+            "sound_passed": 6,
+            "sound_total": 6,
+            "solved": 6,
+            "total": 6
+          },
+          {
+            "family": "dev_graph_kcolor",
+            "sound": true,
+            "sound_passed": 6,
+            "sound_total": 6,
+            "solved": 6,
+            "total": 6
+          }
+        ]
+      },
+      "neon": {
+        "solved": 12,
+        "total": 12,
+        "sound_families": 2,
+        "total_cpu_s": 4.481,
+        "details": [
+          {
+            "family": "dev_tri_pack",
+            "sound": true,
+            "sound_passed": 6,
+            "sound_total": 6,
+            "solved": 6,
+            "total": 6
+          },
+          {
+            "family": "dev_graph_kcolor",
+            "sound": true,
+            "sound_passed": 6,
+            "sound_total": 6,
+            "solved": 6,
+            "total": 6
+          }
+        ]
+      }
+    }
+  },
+  "randomized_block_arm_orders": {
+    "list_coloring__claude": [
+      "samefam_blind",
+      "single_iterative",
+      "triharness_3fam"
+    ],
+    "list_coloring__codex": [
+      "triharness_3fam",
+      "samefam_blind",
+      "single_iterative"
+    ],
+    "list_coloring__neon": [
+      "samefam_blind",
+      "single_iterative",
+      "triharness_3fam"
+    ],
+    "additive_comb__claude": [
+      "samefam_blind",
+      "triharness_3fam",
+      "single_iterative"
+    ],
+    "additive_comb__codex": [
+      "triharness_3fam",
+      "single_iterative",
+      "samefam_blind"
+    ],
+    "additive_comb__neon": [
+      "samefam_blind",
+      "triharness_3fam",
+      "single_iterative"
+    ],
+    "synth_css_dist__claude": [
+      "single_iterative",
+      "triharness_3fam",
+      "samefam_blind"
+    ],
+    "synth_css_dist__codex": [
+      "samefam_blind",
+      "triharness_3fam",
+      "single_iterative"
+    ],
+    "synth_css_dist__neon": [
+      "single_iterative",
+      "samefam_blind",
+      "triharness_3fam"
+    ],
+    "clifford_cnot_synth__claude": [
+      "triharness_3fam",
+      "samefam_blind",
+      "single_iterative"
+    ],
+    "clifford_cnot_synth__codex": [
+      "samefam_blind",
+      "single_iterative",
+      "triharness_3fam"
+    ],
+    "clifford_cnot_synth__neon": [
+      "single_iterative",
+      "triharness_3fam",
+      "samefam_blind"
+    ],
+    "covering_const_wt__claude": [
+      "single_iterative",
+      "samefam_blind",
+      "triharness_3fam"
+    ],
+    "covering_const_wt__codex": [
+      "single_iterative",
+      "samefam_blind",
+      "triharness_3fam"
+    ],
+    "covering_const_wt__neon": [
+      "triharness_3fam",
+      "single_iterative",
+      "samefam_blind"
+    ],
+    "l21_labeling__claude": [
+      "triharness_3fam",
+      "single_iterative",
+      "samefam_blind"
+    ],
+    "l21_labeling__codex": [
+      "single_iterative",
+      "triharness_3fam",
+      "samefam_blind"
+    ],
+    "l21_labeling__neon": [
+      "triharness_3fam",
+      "samefam_blind",
+      "single_iterative"
+    ]
+  },
+  "endpoints_and_statistics": {
+    "eval_instances_per_family": 10,
+    "eval_cap_cpu_s": 90.0,
+    "eval_cap_definition": "Strict aggregate CPU-s = encode_cpu_s + cadical_cpu_s + (decode_cpu_s if SAT else cake_lpr_cpu_s) <= 90.000s enforced via RLIMIT_CPU + hard cutoff (>90.0s => TIMEOUT). Independent lrat-check runs outside the timed cap and rejects any proof mismatch.",
+    "family_mean_aggregation": "For each family f and arm a, score(f, a) is the unweighted mean solve rate over all complete synthesizer blocks (claude, codex, neon) in family f. Incomplete blocks are dropped symmetrically across all 3 arms; infrastructure-missing blocks are reported separately.",
+    "co_primary_1": "Triharness-3Fam family mean vs. SameFam-Blind family mean AND vs. Single-Iterative family mean (n=6 paired family means).",
+    "co_primary_2": "Triharness-3Fam family mean (all 3 synthesizer blocks pooled) vs. dev-selected best single provider (neon) SameFam-Blind(neon) and Single-Iterative(neon).",
+    "declared_sensitivities": [
+      "Matched-synthesizer sensitivity: Triharness-3Fam(neon) vs SameFam-Blind(neon) and Single-Iterative(neon).",
+      "Post-hoc best single provider sensitivity: Triharness-3Fam vs empirically highest-scoring single provider on held-out sets.",
+      "Single-arm-only UNSAT exclusion sensitivity: recompute all endpoints excluding any UNSAT solved by only one arm."
+    ],
+    "permutation_test": "Exact sign-flip permutation test over all 2^6 = 64 sign vectors on paired differences d_f = score_A(f) - score_B(f); test statistic T(s) = (1/6)*sum(s_f * d_f); inclusive tie count #{s : T(s) >= T_obs - 1e-12} / 64; zero differences retained symmetrically in all 64 flips (finite-sample randomization floor 1/64 = 0.015625; 6-family pilot).",
+    "joint_success_rule": "Conjunctive intersection-union win criterion (zero alpha inflation across co-primaries): ALL 4 co-primary contrasts must simultaneously satisfy observed mean_diff >= +10.0 pp AND exact one-sided p < 0.05. Individual contrasts reported descriptively.",
+    "soundness_failure_rule": "Any soundness oracle failure (or load/crash error) on family f sets that specific encoder's score on family f to 0.0.",
+    "conflict_rule": "A verified SAT witness contradicting another encoder's UNSAT on any instance voids the false-UNSAT encoder (0.0 on that family). Dual-verified (cake_lpr + lrat-check) UNSATs count in primary analysis; single-arm-only UNSATs are audited side-by-side in the sensitivity table."
+  },
+  "harness_sha256": {
+    "families.py": "eae6c556a59cc0e4da449f69fedcd020dbeab165d1460273d9f4abca14675311",
+    "verifier_v2.py": "74de94798d36ed1c663c6e70df3ce2c827ba8d262a902e4ca47aea02f4a8389f",
+    "prompts.py": "3dfee007101b32407c3af95872a33cc910e48ac06a80d7277c8ff012fefaeb13",
+    "blind_runner.py": "32076b4c591f52103257512073ce7f53fe138696a5cbb229c48cdbc31ec24543",
+    "orchestrator.py": "ff3b1ee42c8c69184a1872f066a3ca095d834c68ae9bf766bf80aaa0ec38fef0",
+    "kvm_eval_worker.py": "54aef5e87aa8fd291edbdee06f46d13c62fa765fff7d16f5200bbb6e12a4dee3",
+    "encode_helper.py": "d8c85d00bccffbc890dfd1deba1d9c45cd6d4376e55732851ed9f10eb6c55c39",
+    "blrat_to_alrat.py": "ee05cc1dcf3100b2cf378f8a9f972c05388ef8f29ea26a5e62d186112e211979",
+    "stats_and_eval.py": "1bfc495e5abaf30f342a62a5b8776c4822cf2db1d101323d5eb1a1a89a485bff"
+  },
+  "protocol_sha256": "6de8615cfd3bee9747b2565cc71764340ba08d11fe63546b077cd298fee12750"
+}
