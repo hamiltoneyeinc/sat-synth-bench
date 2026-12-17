@@ -454,7 +454,7 @@ Full soundness is an advantage of cross-family synthesis. & The difference is 18
 \addlinespace
 Verdict counts are exact ground truth. & UNSAT verdicts are proofs about formulas. Their link to the instance rests on the soundness suite, the conflict audit, and agreement between encoders. \\
 \addlinespace
-The verifier recomputes every table entry and derives the seed from the transcripts. & The verifier covers eight contrasts and starts from recorded response digests. The figure script now recomputes the two post hoc contrasts and the remaining counts. \\
+The verifier recomputes every table entry and derives the seed from the transcripts. & The verifier covers eight contrasts and starts from recorded response digests. The figure script checks the receipt-derived counts, post hoc contrasts, and zero-score bounds listed in Section~\ref{sec:repro} against Python constants (not calibration-seed overlap or unarchived attempt logs). \\
 \addlinespace
 Seeding after collection rules out data leakage mathematically. & It fixes which 60 IDs are scored without exposing them to models during synthesis if the local record is accepted, but the freeze has no external timestamp, the 60 IDs span 57 distinct inputs (48 distinct solved) due to additive collisions, and calibration seeds 5000--5009 reproduce 8 of 10 additive held-out IDs. \\
 \addlinespace

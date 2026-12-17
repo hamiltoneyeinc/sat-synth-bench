@@ -4,7 +4,7 @@
 
 **Author:** Christopher Hamilton (ORCID [0009-0007-5367-8615](https://orcid.org/0009-0007-5367-8615); `christopherhamiltonresearch@gmail.com`)
 
-- **Preprint PDF (13 pages, v1.1.0):** [`paper/main.pdf`](paper/main.pdf) (SHA-256 `4bee1fc2f7fc2a1d6e32be9d185271d15337963d4182d3bb9a2e2f7dfe7dba7d`; [LaTeX source](paper/main.tex), [bibliography](paper/references.bib), [figure script](paper/make_figures.py))
+- **Preprint PDF (13 pages, v1.1.0):** [`paper/main.pdf`](paper/main.pdf) (SHA-256 `c17403c6e5ea9aac5ab2e602f2b196756ffe6606ba4ab54a21c210c02b302e1a`; [LaTeX source](paper/main.tex), [bibliography](paper/references.bib), [figure script](paper/make_figures.py))
 - **Zenodo DOI (`v1.1.0`):** [`10.5281/zenodo.25334631`](https://doi.org/10.5281/zenodo.25334631) (evergreen concept DOI: [`10.5281/zenodo.24685681`](https://doi.org/10.5281/zenodo.24685681); historical `v1.0.0`: [`10.5281/zenodo.24685682`](https://doi.org/10.5281/zenodo.24685682))
 - **Canonical Protocol SHA-256:** `6de8615cfd3bee9747b2565cc71764340ba08d11fe63546b077cd298fee12750`
 - **All-Arm Transcripts SHA-256:** `4922ae8b91e5e5b1ac8d1d8d5d628e16f9039cd225767bcb32a58f3023724225`

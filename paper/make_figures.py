@@ -7,8 +7,9 @@ Run from the repository root:
     python3 paper/make_figures.py --png    # also writes 300-DPI PNG previews
 
 Every plotted value is read from results/bench_exact_summary.json or
-results/heldout_results.json. Before drawing, the check functions recompute every count, rate and
-p-value printed in the paper from the per-instance receipts and stop the run on any disagreement.
+results/heldout_results.json. Before drawing, the check functions recompute the
+receipt-derived counts, rates, post hoc contrasts, and zero-score bounds listed in
+Section 7.1 against Python constants matching the manuscript and stop on any disagreement.
 Figures are drawn at their placed width (6.50 in), so font sizes print at true size.
 """
 from __future__ import annotations
@@ -168,7 +169,7 @@ def encoder_name(family: str, arm: str, provider: str) -> str:
 
 
 def check_heldout(data: dict) -> dict[tuple[str, str], tuple[int, ...]]:
-    """Recompute every printed count from the per-instance receipts."""
+    """Verify the receipt-derived held-out counts listed in Section 7.1 against Python constants."""
     rows = {row["encoder"]: row for row in data["results"]}
     require(len(data["results"]) == len(rows) == 66, "66 distinct encoders")
 
