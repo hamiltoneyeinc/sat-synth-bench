@@ -99,7 +99,7 @@ Family $f \in \{0,\dots,5\}$ and instance $i \in \{0,\dots,9\}$ then receive the
 \begin{equation}
   s_{f,i} = \bigl(\mathrm{int}(H_{0:16}) + 1000003\,f + 97\,i\bigr) \bmod (2^{31} - 1),
 \end{equation}
-where $H_{0:16}$ is the first 16 hexadecimal digits of $H$. No held-out instance existed while any model was writing an encoder.
+where $H_{0:16}$ is the first 16 hexadecimal digits of $H$. The post-collection hash fixes which 60 generator seeds are scored, without exposing any held-out ID to models during synthesis. However, inspection of \path{HELDOUT_INSTANCES.json} reveals parameter-space collisions in the additive family: the 60 held-out IDs span 57 distinct inputs (\path{additive_comb_h0} equals \path{h8}, and \path{h1}, \path{h2}, and \path{h6} are identical), so the 49 solved IDs cover 48 distinct inputs. In addition, regenerating the documented calibration seeds $5000\dots5009$ from \path{PROTOCOL_FREEZE.json} reproduces eight of the ten additive held-out IDs. Models received neither calibration nor held-out instances during synthesis, and all frozen ID-based scores are preserved unchanged.
 
 \subsection{Three Synthesis Arms}
 
@@ -316,7 +316,7 @@ Even the contrast with the direct baseline, $+46.11\pp$ over four nonzero famili
 
 \subsection{Zero-Score Bounds}
 
-Two of the co-primary leads depend partly on the zero-scored encoders. The following bound is descriptive, was not pre-specified, and does not change any score. Suppose each failed encoder had solved all ten held-out instances. Contrast 1a would fall from $+10.56$ to $+5.00\pp$ ($1/20$), contrast 1b from $+10.00$ to $+4.44\pp$ ($2/45$), and contrast 2b from $+11.11$ to $-5.56\pp$ ($-1/18$).
+Three of the co-primary leads (1a, 1b, and 2b) depend partly on the zero-scored encoders. The following bound is descriptive, was not pre-specified, and does not change any score. Suppose each failed encoder had solved all ten held-out instances. Contrast 1a would fall from $+10.56$ to $+5.00\pp$ ($1/20$), contrast 1b from $+10.00$ to $+4.44\pp$ ($2/45$), and contrast 2b from $+11.11$ to $-5.56\pp$ ($-1/18$).
 
 The bound is relevant because the recorded failures arise outside the held-out parameter range. The CNOT crash requires a budget of 1, and held-out instances use a budget of 10. A reading of the archived constant-weight encoder, without rerunning it, places the fault in an at-most-one constraint with reversed literals. That constraint sits in a branch that the held-out parameters do not enter. Both encoders still violate the contract, which requires correctness on all valid inputs, so their zero scores stand.
 
@@ -340,9 +340,9 @@ Date (ET) & Event and change & Safeguard and outcome \\
 \addlinespace
 4. Nov 27, 10:25 and 12:54 & \textbf{Second pacing change.} After the 108-per-day pass exited cleanly at 104 of 216 resolved slots, the daily ceiling was lifted through the same wrapper. & The campaign cap (252), Claude cap (84), prompts, models, separation rules, blackout window, and hard pause rules did not change. \\
 \addlinespace
-5. Nov 27, 17:02 to Nov 29, 20:28 & \textbf{Hard pause and resume.} At 173 of 216 resolved slots, two Claude slots hit a subscription rate limit on \texttt{claude-fable-5-2}, which triggered the pre-specified hard pause (\texttt{rc=75}). & Dispatch stopped until the quota reset and a live smoke check passed. The run then reached 216 of 216 with 0 fallbacks, using 232 of 252 attempts and 77 of 84 Claude attempts. \\
+5. Nov 27, 17:02 to Nov 29, 20:28 & \textbf{Hard pause and resume.} At 173 of 216 resolved slots, two Claude slots hit a subscription rate limit on \texttt{claude-fable-5-2}, which triggered the pre-specified hard pause (\texttt{rc=75}). & Dispatch stopped until the owner confirmed the quota reset and a live smoke check passed. The run then reached 216 of 216 with 0 fallbacks, using 232 of 252 attempts and 77 of 84 Claude attempts. \\
 \addlinespace
-6. Nov 30, 01:08 & \textbf{Overnight evaluation.} Remaining offline evaluation chunks were authorized to run through the 01:25 to 04:00 window. The evaluation budget rose to 30.0 CPU-hours. & All 216 responses were hashed and the held-out instances were fixed beforehand. The 100.0 CPU-hour cumulative ceiling and all sandbox guards did not change. \\
+6. Nov 30, 01:08 & \textbf{Overnight evaluation.} Remaining offline evaluation chunks were authorized to run through the 01:25 to 04:00 window. The evaluation budget rose to 30.0 CPU-hours. & All 216 responses were hashed and the held-out instances were fixed beforehand. The 100.0 CPU-hour cumulative ceiling, host RAM and p95 latency guards, and all sandbox isolation guards did not change. \\
 \bottomrule
 \end{tabular}
 \caption{Six operational and analytical deviations, all in 2026. Attempt counts come from the run log, which the public archive does not include.}
@@ -358,7 +358,7 @@ Date (ET) & Event and change & Safeguard and outcome \\
 
 \textbf{One draw per cell.} Each arm, synthesizer, and family combination has one final encoder, so the results contain no estimate of sampling variation. Budgets are matched by number of calls. The archive does not report token counts, and the cross-family arm is the only arm that mixes models.
 
-\textbf{Scope of the checkers.} An accepted UNSAT proof shows that a formula is unsatisfiable. It does not show that the encoder represents the instance correctly. That link rests on 8 to 10 soundness cases per family, the SAT/UNSAT conflict audit, and agreement between encoders. Agreement is thinnest on one CSS instance, \path{synth_css_dist_h1}, which only two encoders solve, both with Neon as final synthesizer.
+\textbf{Scope of the checkers.} An accepted UNSAT proof shows that a formula is unsatisfiable. It does not show that the encoder represents the instance correctly. That link rests on 8 to 10 soundness cases per family, the SAT/UNSAT conflict audit, and agreement between encoders. Agreement is thinnest on two CSS instances verified by three encoders each: \path{synth_css_dist_h1} (verified by all three Neon arms, so all three share one final synthesizer) and \path{synth_css_dist_h3} (verified by Claude cross-family, Neon cross-family, and Neon iterative).
 
 \textbf{Three early timeouts.} Three timeouts are recorded below the cap, at 84.917, 86.368, and 87.388 CPU-seconds. All three are Neon encoders on \path{additive_comb_h5}. The evaluator also stops a run at a wall-clock limit or when the process is killed, and the receipt does not record which limit applied. No encoder solves this instance, and the three runs cover all three arms.
 
@@ -383,9 +383,9 @@ pdflatex main && bibtex main && pdflatex main && pdflatex main
 \end{verbatim}
 }
 
-Run the verifier first, because LaTeX auxiliary files are not in the hash inventory. The verifier checks every entry in \path{SHA256SUMS} and 7 of 7 shipped harness files against the freeze. It recomputes the held-out seed from the 216 recorded response digests and regenerates all 60 held-out instances exactly. It then recomputes the family means, the eight archived contrasts, and the joint verdict in exact fractions.
+Run the verifier on a pristine checkout (or after \texttt{make clean-aux}), because LaTeX auxiliary files are not in the hash inventory. The verifier checks every entry in \path{SHA256SUMS} and 7 of 7 shipped harness files against the freeze. It recomputes the held-out seed from the 216 recorded response digests and regenerates all 60 held-out instance IDs exactly. It then recomputes the family means, the eight archived contrasts, the single-encoder UNSAT check, and the joint verdict in exact fractions.
 
-The figure script recomputes the remaining printed results from \path{results/heldout_results.json}: the counts in Tables~\ref{tab:families}, \ref{tab:matrix}, and~\ref{tab:outcomes}, the soundness failures, the early timeouts, the post hoc contrasts, and the zero-score bounds. It stops on any disagreement with the values in this paper.
+The figure script checks receipts in \path{results/heldout_results.json} and \path{HELDOUT_INSTANCES.json} against Python constants matching the manuscript: the counts in Tables~\ref{tab:families}, \ref{tab:matrix}, and~\ref{tab:outcomes}, the 57 distinct inputs (48 distinct solved), minimum three-encoder and two-model-arm support on all 42 UNSAT IDs, the soundness failures, the early timeouts, the post hoc contrasts, and the zero-score bounds. It stops on any disagreement.
 
 \subsection{Verification Boundary}
 
@@ -427,7 +427,7 @@ SAT-SYNTH-BENCH does not confirm that cross-family proposals beat matched single
 
 The results suggest two design choices for later studies. First, calibrate families against strong model-written encoders and not only against a direct baseline, since the direct encoding left room for improvement on families where every model arm reached the ceiling. Second, treat the synthesizer as a factor with repeated draws, and score the intermediate proposals. That design could test whether a synthesizer recognizes a better foreign encoding, which the present data suggest for Claude on one family but cannot establish.
 
-For practice, the evidence does not justify a general preference for either strategy. A user with one strong synthesizer gains 1 instance in 60 from foreign proposals in this data. A user who does not know which model is strongest faces a different choice, and the pooled lead of about $10\pp$ over both controls is the relevant but statistically unconfirmed estimate.
+For practice, the evidence does not justify a general preference for either strategy. For the strongest synthesizer in this data (Neon), cross-family synthesis solved 49 of 60 held-out IDs against 48 of 60 for single-family blind, a one-instance difference whose causal attribution to foreign proposals is not identified by this design. A user who does not know which model is strongest faces a different choice, and the pooled lead of about $10\pp$ over both controls is the relevant but statistically unconfirmed estimate.
 
 \section*{Availability and Licenses}
 
@@ -456,7 +456,7 @@ Verdict counts are exact ground truth. & UNSAT verdicts are proofs about formula
 \addlinespace
 The verifier recomputes every table entry and derives the seed from the transcripts. & The verifier covers eight contrasts and starts from recorded response digests. The figure script now recomputes the two post hoc contrasts and the remaining counts. \\
 \addlinespace
-Seeding after collection rules out data leakage mathematically. & It rules out exposure to held-out instances if the local record is accepted. The freeze has no external timestamp. \\
+Seeding after collection rules out data leakage mathematically. & It fixes which 60 IDs are scored without exposing them to models during synthesis if the local record is accepted, but the freeze has no external timestamp, the 60 IDs span 57 distinct inputs (48 distinct solved) due to additive collisions, and calibration seeds 5000--5009 reproduce 8 of 10 additive held-out IDs. \\
 \addlinespace
 Not stated. & Three timeouts are recorded below the cap, four timeouts occur during proof checking, and the zero-score bounds show how far the leads depend on two failed encoders. \\
 \bottomrule

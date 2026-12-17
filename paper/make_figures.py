@@ -179,6 +179,7 @@ def check_heldout(data: dict) -> dict[tuple[str, str], tuple[int, ...]]:
     matched = cases = 0
     verdicts: dict[str, set[str]] = defaultdict(set)
     unsat_arms: dict[str, set[str]] = defaultdict(set)
+    unsat_encoders: dict[str, set[str]] = defaultdict(set)
     instances: set[str] = set()
     outcomes = {family: Counter() for family in FAMILIES}
     sat_cpu, unsat_cpu = [], []
@@ -215,6 +216,7 @@ def check_heldout(data: dict) -> dict[tuple[str, str], tuple[int, ...]]:
                 require(e["cpp_verified"] is True and e["cpp_cpu_s"] > 0, f"{name}: lrat-check ran")
                 unsat_cpu.append(e["cpu_s"])
                 unsat_arms[e["id"]].add(arm)
+                unsat_encoders[e["id"]].add(name)
 
     require((matched, cases) == (590, 594), "590 of 594 soundness cases")
     require(failures == PAPER_SOUNDNESS_FAILURES, "the four failed soundness cases")
@@ -222,6 +224,23 @@ def check_heldout(data: dict) -> dict[tuple[str, str], tuple[int, ...]]:
     require(len(instances) == 60, "60 held-out instances")
     require(all(len(v) == 1 for v in verdicts.values()), "no SAT/UNSAT conflict")
     require(all(len(set(a) & set(ARMS)) >= 2 for a in unsat_arms.values()), "each UNSAT has two model arms")
+    min_enc = min(len(v) for v in unsat_encoders.values())
+    require(min_enc == 3, f"min encoder support across 42 UNSAT IDs is 3, got {min_enc}")
+    min_ids = sorted(k for k, v in unsat_encoders.items() if len(v) == 3)
+    require(min_ids == ["synth_css_dist_h1", "synth_css_dist_h3"], f"3-encoder UNSAT IDs: {min_ids}")
+    heldout_raw = json.loads((ROOT / "HELDOUT_INSTANCES.json").read_text(encoding="utf-8"))
+    by_canon: dict[str, list[str]] = defaultdict(list)
+    for items in heldout_raw["families"].values():
+        for it in items:
+            by_canon[json.dumps(it["instance"], sort_keys=True)].append(it["id"])
+    require(len(by_canon) == 57, f"expected 57 distinct inputs across 60 IDs, got {len(by_canon)}")
+    solved_distinct = {
+        json.dumps(it["instance"], sort_keys=True)
+        for items in heldout_raw["families"].values()
+        for it in items
+        if it["id"] in verdicts
+    }
+    require(len(solved_distinct) == 48, f"expected 48 distinct solved inputs, got {len(solved_distinct)}")
     require((len(sat_cpu), max(sat_cpu)) == (74, 26.13), "74 SAT solves, maximum 26.13 s")
     require((len(unsat_cpu), max(unsat_cpu)) == (345, 88.32), "345 UNSAT solves, maximum 88.32 s")
 

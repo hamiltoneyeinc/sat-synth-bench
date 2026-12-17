@@ -1,10 +1,10 @@
 # SAT-SYNTH-BENCH — Controlled Evaluation of Cross-Family vs. Single-Family Language-Model SAT Encoding Synthesis Under Machine-Checked Proof Oracles
 
-> **Status:** Locally frozen protocol (not externally preregistered). All `216/216` core scored slots completed (`0` fallbacks), and all `66` scored encoders completed offline KVM evaluation (`64` sound encoders run on all `60` post-collection held-out instances; `2` encoders failed soundness and received score `0` per protocol; `49/60` held-out instances achieved at least one verified solve and `11/60` timed out across all sound encoders). **Confirmatory outcome: NULL** (did not meet the pre-specified conjunctive joint-win criterion).
+> **Status:** Locally frozen protocol (not externally preregistered). All `216/216` core scored slots completed (`0` fallbacks), and all `66` scored encoders completed offline KVM evaluation (`64` sound encoders each evaluated on the `10` held-out instances of their assigned family = `640` evaluations; `2` encoders failed soundness and received score `0` per protocol; `49/60` held-out IDs — spanning `48` distinct inputs out of `57` distinct inputs across the `60` IDs due to additive-family collisions — achieved at least one verified solve and `11/60` timed out across all sound encoders). **Confirmatory outcome: NULL** (did not meet the pre-specified conjunctive joint-win criterion).
 
 **Author:** Christopher Hamilton (ORCID [0009-0007-5367-8615](https://orcid.org/0009-0007-5367-8615); `christopherhamiltonresearch@gmail.com`)
 
-- **Preprint PDF (12 pages, v1.1.0):** [`paper/main.pdf`](paper/main.pdf) (SHA-256 `0990b8fe35dc1aa4848b1d196bdab4a034988aac112f77519aec8b0874901a50`; [LaTeX source](paper/main.tex), [bibliography](paper/references.bib), [figure script](paper/make_figures.py))
+- **Preprint PDF (13 pages, v1.1.0):** [`paper/main.pdf`](paper/main.pdf) (SHA-256 `4bee1fc2f7fc2a1d6e32be9d185271d15337963d4182d3bb9a2e2f7dfe7dba7d`; [LaTeX source](paper/main.tex), [bibliography](paper/references.bib), [figure script](paper/make_figures.py))
 - **Zenodo DOI (`v1.1.0`):** [`10.5281/zenodo.25334631`](https://doi.org/10.5281/zenodo.25334631) (evergreen concept DOI: [`10.5281/zenodo.24685681`](https://doi.org/10.5281/zenodo.24685681); historical `v1.0.0`: [`10.5281/zenodo.24685682`](https://doi.org/10.5281/zenodo.24685682))
 - **Canonical Protocol SHA-256:** `6de8615cfd3bee9747b2565cc71764340ba08d11fe63546b077cd298fee12750`
 - **All-Arm Transcripts SHA-256:** `4922ae8b91e5e5b1ac8d1d8d5d628e16f9039cd225767bcb32a58f3023724225`
@@ -41,8 +41,9 @@ Does combining blind proposals from three language-model families yield better S
 | `secondary_tri_vs_direct` | `83/180` | +46.11 | `1/16` (0.0625) | `1/8` (0.1250) | **NO** |
 | `secondary_tri_vs_reference` | `14/45` | +31.11 | `1/8` (0.1250) | `1/4` (0.2500) | **NO** |
 
-*Key forensic disclosures (detailed in `paper/main.pdf` Sections 3.3, 4.3, 6 & Table 9):*
-- Across the 640 held-out evaluations of the 64 sound encoders: 74 verified SAT solves, 345 verified UNSAT solves, and 221 timeouts (217 in solving + 4 during proof checking after solving finished, including one at 90.843 CPU-s accounting for Neon single-family blind's 48 vs. 49 gap; 3 of the 221 timeouts stopped below 90.0 CPU-s at 84.917, 86.368, and 87.388 CPU-s).
+*Key forensic disclosures (detailed in `paper/main.pdf` Sections 2.1, 3.3, 4.3, 6 & Table 9):*
+- Held-out input collisions: the 60 held-out IDs in `HELDOUT_INSTANCES.json` span 57 distinct inputs (`additive_comb_h0 = h8` and `h1 = h2 = h6`), so the 49 solved IDs cover 48 distinct inputs; regenerating calibration seeds `5000..5009` reproduces 8 of 10 additive held-out IDs (models never saw calibration or held-out inputs during synthesis; frozen ID-based scores are preserved unchanged).
+- Across the 640 held-out evaluations of the 64 sound encoders: 74 verified SAT solves, 345 verified UNSAT solves, and 221 timeouts (217 in solving + 4 during proof checking after solving finished, including one at 90.843 CPU-s accounting for Neon single-family blind's 48 vs. 49 gap; 3 of the 221 timeouts stopped below 90.0 CPU-s at 84.917, 86.368, and 87.388 CPU-s). Minimum UNSAT support is 3 encoders (on `synth_css_dist_h1` across all 3 Neon arms and `synth_css_dist_h3` across Claude cross-family, Neon cross-family, and Neon iterative), and every UNSAT ID is supported by at least two model arms.
 - The two zero-scored encoders had distinct soundness failures (Neon iterative CNOT raised an index error on three budget-1 cases; Codex single-family constant-weight returned one invalid witness on `cw_s6`; neither produced a false UNSAT). Descriptive post hoc zero-score bounds if both had solved 10/10 held-out instances: contrast 1a `+5.00 pp`, 1b `+4.44 pp`, 2b `-5.56 pp`.
 - Conflict & sensitivity audit: `0` voided false-UNSAT encoders, `0` single-arm-only UNSAT instances, conjunctive joint win `False` under all primary and sensitivity analyses.
 
@@ -51,8 +52,8 @@ Does combining blind proposals from three language-model families yield better S
 2. `Nov 27, 07:43 ET` — Pacing-only daily dispatch cap lift #1 (`35/day` -> `108/day`) via external non-hashed wrapper after freeze integrity check passed.
 3. `Nov 27, 08:45 ET` — Pre-data exact rational analysis amendment (`fractions.Fraction` through all 64 sign flips; rounding for display only).
 4. `Nov 27, 10:25 / 12:54 ET` — Pacing-only daily dispatch cap lift #2 via external non-hashed wrapper after `108/day` pass exited cleanly.
-5. `Nov 27, 17:02 ET -> Nov 29, 20:28 ET` — Pre-specified Hard Pause (`rc=75`) on Claude Fable 5.2 rate limit at `173/216` resolved; resumed cleanly after quota reset and live smoke check to `216/216` (`0` fallbacks; `232/252` total attempts and `77/84` Claude attempts from the external run log).
-6. `Nov 30, 01:08 ET` — Operational-only overnight blackout override (`01:25–04:00 ET`) for remaining offline `expB_eval` KVM chunks (budget raised to `30.0` CPU-hrs within the `100.0` cumulative ceiling); zero changes to `PROTOCOL_FREEZE.json`, `9/9` hashed files, held-out instances, verifiers, `90.0 CPU-s` cap, or statistical analysis.
+5. `Nov 27, 17:02 ET -> Nov 29, 20:28 ET` — Pre-specified Hard Pause (`rc=75`) on Claude Fable 5.2 rate limit at `173/216` resolved; halted until owner confirmed quota reset and live smoke check passed, then resumed cleanly to `216/216` (`0` fallbacks; `232/252` total attempts and `77/84` Claude attempts from the external run log).
+6. `Nov 30, 01:08 ET` — Operational-only overnight blackout override (`01:25–04:00 ET`) for remaining offline `expB_eval` KVM chunks (budget raised to `30.0` CPU-hrs within the `100.0` cumulative ceiling, preserving all host RAM, latency p95, and sandbox isolation guards); zero changes to `PROTOCOL_FREEZE.json`, `9/9` hashed files, held-out instances, verifiers, `90.0 CPU-s` cap, or statistical analysis.
 
 ## Verification & Reproducibility
 Run the zero-dependency offline verifier first (checks `SHA256SUMS`, `PROTOCOL_FREEZE.json`, `7/7` shipped frozen scripts, `216/216` manifest rows -> `HELDOUT_SEED`, deterministic regeneration of all `60` held-out instances, and exact `fractions.Fraction` recomputation of the eight archived contrasts):
@@ -65,7 +66,7 @@ To regenerate the two pure `Liberation Sans` vector figures (which also verify t
 python3 paper/make_figures.py
 (cd paper && SOURCE_DATE_EPOCH=1797465600 make)
 ```
-*(Run `verify_wave3.py` before compiling LaTeX, or run `make clean` afterward, because `verify_wave3.py` enforces exact file-tree coverage against `SHA256SUMS`. Using a different `matplotlib` version updates producer metadata in `paper/figures/*.pdf` and may change regenerated hashes relative to `SHA256SUMS`.)*
+*(Run `verify_wave3.py` on a pristine checkout or run `(cd paper && make clean-aux)` after LaTeX compilation — do not run `make clean`, which removes `paper/main.pdf` — because `verify_wave3.py` enforces exact file-tree coverage against `SHA256SUMS`. Using a different `matplotlib` version updates producer metadata in `paper/figures/*.pdf` and may change regenerated hashes relative to `SHA256SUMS`.)*
 
 *Verification boundary & omitted artifacts:*
 - Host-specific dispatch scripts (`blind_runner.py`, `orchestrator.py`) contain local paths and are omitted while attested by SHA-256 in `PROTOCOL_FREEZE.json`.

@@ -1,4 +1,4 @@
-.PHONY: all figures clean
+.PHONY: all figures clean clean-aux
 
 SOURCE_DATE_EPOCH ?= 1797465600
 export SOURCE_DATE_EPOCH
@@ -18,5 +18,8 @@ main.pdf: main.tex references.bib $(FIGURES)
 	pdflatex -interaction=nonstopmode -halt-on-error main.tex
 	pdflatex -interaction=nonstopmode -halt-on-error main.tex
 
-clean:
-	rm -f main.aux main.bbl main.blg main.log main.out main.toc main.pdf
+clean-aux:
+	rm -f main.aux main.bbl main.blg main.log main.out main.toc
+
+clean: clean-aux
+	rm -f main.pdf
